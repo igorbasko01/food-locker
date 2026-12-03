@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:food_locker/core/date_range.dart';
 import 'package:food_locker/core/units.dart';
 import 'package:food_locker/features/settings/data/settings_manager.dart';

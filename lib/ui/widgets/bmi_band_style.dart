@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:food_locker/features/weight/data/bmi.dart';
 
 /// Fixed visual styling for each [BmiCategory], the way PacingZoneStyle does

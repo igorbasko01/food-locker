@@ -1,5 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:food_locker/core/date_format.dart';
 import 'package:food_locker/core/units.dart';
 import 'package:food_locker/features/weight/data/weight.dart';

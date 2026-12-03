@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A compact labelled statistic: a caption, a big value, and an optional
 /// sub-line beneath it. Sized to sit in a row of equal-width tiles, so the
