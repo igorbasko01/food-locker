@@ -18,8 +18,9 @@ FoodLocker is a Flutter (mobile, primarily Android) app with two shipped feature
 - `dart run tool/update_web_assets.dart` — re-download `web/drift_worker.js` and `web/sqlite3.wasm` at the versions `pubspec.lock` resolves (see Bite store on web)
 - `dart run tool/generate_service_worker.dart` — after `flutter build web`, write `build/web/service_worker.js` (see Offline on web)
 - `./setup.sh` — one-time local setup; points `core.hooksPath` at `.githooks`
+- Web e2e (see `e2e/README.md`): `flutter build web --base-href=/ --no-web-resources-cdn`, then `dart run tool/generate_service_worker.dart`, then in `e2e/`: `npm ci` and `npx playwright test` (`npx playwright install chromium` once if no matching browser is installed; `E2E_CHROMIUM_PATH` points it at a pre-installed Chromium instead)
 
-`flutter analyze` and `flutter test` both gate pushes locally (`.githooks/pre-push`) and PRs to `main` (`.github/workflows/flutter_ci.yml`). Run them before pushing.
+`flutter analyze` and `flutter test` gate pushes locally (`.githooks/pre-push`). PRs to `main` are gated by CI on those two (`.github/workflows/flutter_ci.yml`) and on the `e2e_web` suite (`.github/workflows/e2e_web.yml`). Run analyze and test before pushing, and the e2e suite when touching UI (see Testing).
 
 Flutter is available in Claude Code cloud sessions: the cloud environment installs it at session start (the project's pinned version, else latest stable, as CI uses), so run `flutter analyze` and `flutter test` there as you would locally. If `flutter` is missing, push the branch and let the `flutter_ci.yml` workflow run `flutter analyze` and `flutter test` on the PR, then read the CI result to verify.
 
@@ -80,6 +81,8 @@ Weights are **kilograms everywhere** and heights **centimetres everywhere** — 
 ## Testing
 
 Tests mirror `lib/` under `test/`. Tests run against the production repositories over in-memory storage, through the helpers in `test/helpers/test_repositories.dart`: `openTestWeightRepository()` (a `PersistentWeightRepository` on an in-memory Hive box) and `createTestSettingsRepository(...)` (a `PreferencesSettingsRepository` on mocked `shared_preferences`); for bite tests use `BiteDatabase.forTesting(NativeDatabase.memory())` or a fake `BiteRepository`. `test/features/weight/hive_ce_migration_test.dart` guards persistence/migration behavior — treat it as a compatibility contract when touching models or `typeId`s.
+
+The Playwright suite in `e2e/tests/` drives the built web app in headless Chromium through Flutter's semantics tree and finds widgets by accessible name: the bottom-nav buttons (matched as `^Weight\s+Tab \d of 4`), "Log a bite", "Today's Bites" and the count after it, and the Weight tab's add button as the last unlabelled button. A PR that changes UI labels, tabs or those widgets must run it locally and update `e2e/tests/` in the same PR. Flutter-web workarounds (enabling semantics, typing with `page.keyboard.type`, the wake-lock stub) are documented in `e2e/README.md`; the wake-lock stub in `e2e/tests/helpers.js` exists because of issue #180 and should be removed when #180 is fixed.
 
 ## Commit Messages & Releases
 
