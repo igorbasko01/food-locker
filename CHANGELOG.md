@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.1](https://github.com/igorbasko01/food-locker/compare/v1.28.0...v1.28.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* upgrade Gradle so release APK builds on Flutter 3.50 ([#186](https://github.com/igorbasko01/food-locker/issues/186)) ([8acba68](https://github.com/igorbasko01/food-locker/commit/8acba682f987db26601dc319af358bea88be76a7))
+
 ## [1.28.0](https://github.com/igorbasko01/food-locker/compare/v1.27.0...v1.28.0) (2026-12-06)
 
 
