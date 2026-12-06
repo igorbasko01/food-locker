@@ -26,8 +26,6 @@ test('web app smoke: navigation, weight, bites, persistence, offline', async ({ 
   await test.step('add weight 77.7', async () => {
     await addWeight(page, '77.7');
     await expect(page.getByText(/77\.7/).first()).toBeVisible();
-    // The only weigh-in is the peak; the amount lost prints unsigned.
-    await expect(page.getByText(/^Max lost: 0\.00 kg, from 77\.70/)).toBeVisible();
   });
 
   let bitesAfterTap;

@@ -27,12 +27,12 @@ test('weight tab: max lost tracks the all-time high', async ({ context, page }) 
   });
 
   const peakDay = daysAgo(2);
-  await test.step('a lower latest weigh-in shows the loss from the peak', async () => {
+  await test.step('a lower latest weigh-in shows the unsigned loss from the peak', async () => {
     await addWeight(page, '90', peakDay);
     await addWeight(page, '87.5', daysAgo(1));
     await expect
       .poll(() => statTile(page, 'Max lost'))
-      .toBe(`Max lost: -2.50 kg, from 90.00 on ${md(peakDay)}`);
+      .toBe(`Max lost: 2.50 kg, from 90.00 on ${md(peakDay)}`);
   });
 
   await test.step('a new high resets the loss and becomes the peak', async () => {
