@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.0](https://github.com/igorbasko01/food-locker/compare/v1.27.0...v1.28.0) (2026-12-06)
+
+
+### Features
+
+* show max weight lost on the weight tab ([#184](https://github.com/igorbasko01/food-locker/issues/184)) ([76728ae](https://github.com/igorbasko01/food-locker/commit/76728ae9d0bf6a1d5202780a75e4e5bac98d50f1))
+
 ## [1.27.0](https://github.com/igorbasko01/food-locker/compare/v1.26.0...v1.27.0) (2026-11-03)
 
 
