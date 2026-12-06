@@ -211,12 +211,14 @@ class WeightPage extends StatelessWidget {
       return _missingStatTile('Max lost');
     }
 
+    // The label already says "lost", so the amount prints unsigned while the
+    // colour and arrow still follow the change: down for any loss.
     final rounded = change.value(system);
     final peak = highest.weight.stringify(system, withSymbol: false);
     return Expanded(
       child: StatTile(
         label: 'Max lost',
-        value: change.stringify(system),
+        value: change.stringify(system, signed: false),
         subLabel: 'from $peak on ${shortDate(highest.date)}',
         valueColor: _directionColor(context, rounded),
         icon: _directionIcon(rounded),

@@ -40,6 +40,8 @@ test('web app smoke: navigation, weight, bites, persistence, offline', async ({ 
     await page.keyboard.type('77.7');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText(/77\.7/).first()).toBeVisible();
+    // The only weigh-in is the peak; the amount lost prints unsigned.
+    await expect(page.getByText(/^Max lost: 0\.00 kg, from 77\.70/)).toBeVisible();
   });
 
   let bitesAfterTap;

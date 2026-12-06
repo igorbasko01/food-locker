@@ -51,9 +51,10 @@ class WeightAnalytics {
   /// The latest weigh-in against the all-time high: the most weight lost.
   /// Never positive, since the high includes the latest weigh-in.
   WeightChange? get changeFromHighest {
-    final entries = _loggedEntries;
-    if (entries.isEmpty) return null;
-    return entries.reduce(_newer).weight.diff(entries.reduce(_higher).weight);
+    final latest = latestEntry;
+    final highest = highestEntry;
+    if (latest == null || highest == null) return null;
+    return latest.weight.diff(highest.weight);
   }
 
   /// Weigh-ins on or before today. A weigh-in dated ahead of today is not the

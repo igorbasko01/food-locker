@@ -97,8 +97,10 @@ void main() {
     expect(find.text('30-day trend'), findsOneWidget);
     expect(find.text('Vs. low'), findsOneWidget);
 
-    // The ramp peaks at 72.7 kg on its first day, 27 days ago.
-    expect(find.widgetWithText(StatTile, '-2.70 kg'), findsOneWidget);
+    // The ramp peaks at 72.7 kg on its first day, 27 days ago; the label says
+    // "lost", so the amount carries no minus sign.
+    expect(find.widgetWithText(StatTile, '2.70 kg'), findsOneWidget);
+    expect(find.widgetWithText(StatTile, '-2.70 kg'), findsNothing);
     expect(
       find.text(
         'from 72.70 on ${shortDate(DateTime(today.year, today.month, today.day - 27))}',
@@ -170,7 +172,7 @@ void main() {
 
     // Half a kilogram a day fits a -3.5 kg/wk line.
     expect(find.widgetWithText(StatTile, '-3.50 kg/wk'), findsOneWidget);
-    expect(find.widgetWithText(StatTile, '-0.50 kg'), findsOneWidget);
+    expect(find.widgetWithText(StatTile, '0.50 kg'), findsOneWidget);
     expect(find.text('72.50 kg'), findsNWidgets(2));
     expect(find.widgetWithText(StatTile, '0.00 kg'), findsOneWidget);
   });
@@ -205,7 +207,7 @@ void main() {
     expect(find.text('70.00 kg'), findsNothing);
 
     // Each tile converts before rounding, so its digits, sign and arrow agree.
-    expect(find.widgetWithText(StatTile, '-5.95 lbs'), findsOneWidget);
+    expect(find.widgetWithText(StatTile, '5.95 lbs'), findsOneWidget);
     expect(find.widgetWithText(StatTile, '-1.54 lbs/wk'), findsOneWidget);
     expect(find.text('≈ -6.61 lbs/month'), findsOneWidget);
     expect(find.text('low 154.32 on ${shortDate(today)}'), findsOneWidget);
