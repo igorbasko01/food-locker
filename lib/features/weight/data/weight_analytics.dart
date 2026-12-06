@@ -40,9 +40,25 @@ class WeightAnalytics {
     return entries.reduce(_newer).weight.diff(entries.reduce(_lower).weight);
   }
 
+  /// The heaviest weigh-in; the later one when the peak was hit more than
+  /// once, so the date reads as the last time it was reached.
+  WeightEntry? get highestEntry {
+    final entries = _loggedEntries;
+    if (entries.isEmpty) return null;
+    return entries.reduce(_higher);
+  }
+
+  /// The latest weigh-in against the all-time high: the most weight lost.
+  /// Never positive, since the high includes the latest weigh-in.
+  WeightChange? get changeFromHighest {
+    final entries = _loggedEntries;
+    if (entries.isEmpty) return null;
+    return entries.reduce(_newer).weight.diff(entries.reduce(_higher).weight);
+  }
+
   /// Weigh-ins on or before today. A weigh-in dated ahead of today is not the
   /// weight anyone is at, so it is left out here as it is from the windows
-  /// [weeklyChange], [trendPerWeek], and [weeklyChanges] measure over.
+  /// [trendPerWeek] and [weeklyChanges] measure over.
   List<WeightEntry> get _loggedEntries {
     final today = _dayOf(DateTime.now());
     return _weightRepository
@@ -59,16 +75,11 @@ class WeightAnalytics {
     return a;
   }
 
-  /// The most recent complete week, measured against the week before it —
-  /// the same pairing, mean to mean, that the Home heatmap's second-to-last
-  /// cell draws, so the two can never drift apart.
-  ///
-  /// The week holding [asOf] is skipped so a part-week's mean is never
-  /// compared against a full one, which leaves the figure up to six days
-  /// stale. The periods and weigh-in counts ride along with the delta, so a
-  /// caller can name the weeks it read and how thin they were.
-  WeeklyWeightChange weeklyChange({DateTime? asOf}) =>
-      weeklyChanges(weeks: 2, asOf: asOf).first;
+  static WeightEntry _higher(WeightEntry a, WeightEntry b) {
+    if (a.weight < b.weight) return b;
+    if (b.weight == a.weight && b.date.isAfter(a.date)) return b;
+    return a;
+  }
 
   /// Least-squares slope over the last [trendWindowDays] days of weigh-ins,
   /// expressed as weight per week.

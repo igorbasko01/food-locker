@@ -69,25 +69,6 @@ void main() {
     return manager;
   }
 
-  /// The sub-label the weekly-change tile should carry: the Sundays opening
-  /// the last two complete weeks.
-  String expectedWeeks() {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final thisWeek = DateTime(
-      today.year,
-      today.month,
-      today.day - (today.weekday % 7),
-    );
-    DateTime weekStart(int weeksBack) => DateTime(
-      thisWeek.year,
-      thisWeek.month,
-      thisWeek.day - 7 * weeksBack,
-    );
-
-    return '${shortDate(weekStart(1))} vs ${shortDate(weekStart(2))}';
-  }
-
   testWidgets('renders the current weight above the chart', (tester) async {
     final manager = WeightManager(await openTestWeightRepository());
     final now = DateTime.now();
@@ -106,17 +87,25 @@ void main() {
     tester,
   ) async {
     final manager = await rampedManager(0.1);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
 
     await pumpPage(tester, manager);
 
-    expect(find.text('Weekly change'), findsOneWidget);
+    expect(find.text('Weekly change'), findsNothing);
+    expect(find.text('Max lost'), findsOneWidget);
     expect(find.text('30-day trend'), findsOneWidget);
     expect(find.text('Vs. low'), findsOneWidget);
 
+    // The ramp peaks at 72.7 kg on its first day, 27 days ago.
+    expect(find.widgetWithText(StatTile, '-2.70 kg'), findsOneWidget);
+    expect(
+      find.text(
+        'from 72.70 on ${shortDate(DateTime(today.year, today.month, today.day - 27))}',
+      ),
+      findsOneWidget,
+    );
     // A tenth of a kilogram a day: -0.7 a week, and -3.0 projected over a month.
-    expect(find.widgetWithText(StatTile, '-0.70 kg'), findsOneWidget);
-    // The two complete weeks behind the figure, so its lag is visible.
-    expect(find.text(expectedWeeks()), findsOneWidget);
     expect(find.widgetWithText(StatTile, '-0.70 kg/wk'), findsOneWidget);
     expect(find.text('≈ -3.00 kg/month'), findsOneWidget);
 
@@ -130,10 +119,12 @@ void main() {
 
     await pumpPage(tester, manager);
 
-    expect(find.widgetWithText(StatTile, '+0.70 kg'), findsOneWidget);
+    // Today is the peak, so nothing has been lost from it.
+    expect(find.widgetWithText(StatTile, '0.00 kg'), findsOneWidget);
+    expect(find.byIcon(Icons.remove_rounded), findsOneWidget);
     expect(find.widgetWithText(StatTile, '+0.70 kg/wk'), findsOneWidget);
     expect(find.text('≈ +3.00 kg/month'), findsOneWidget);
-    expect(find.byIcon(Icons.arrow_upward_rounded), findsNWidgets(2));
+    expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
   });
 
   testWidgets('celebrates standing on the all-time low', (tester) async {
@@ -166,7 +157,7 @@ void main() {
     expect(find.byIcon(Icons.emoji_events), findsNothing);
   });
 
-  testWidgets('reads a trend off two weigh-ins, with no week to compare', (
+  testWidgets('reads a trend off two weigh-ins', (
     tester,
   ) async {
     final manager = WeightManager(await openTestWeightRepository());
@@ -177,10 +168,9 @@ void main() {
 
     await pumpPage(tester, manager);
 
-    // Half a kilogram a day fits a -3.5 kg/wk line; the weekly tile has no
-    // complete week to read.
+    // Half a kilogram a day fits a -3.5 kg/wk line.
     expect(find.widgetWithText(StatTile, '-3.50 kg/wk'), findsOneWidget);
-    expect(find.widgetWithText(StatTile, '--'), findsOneWidget);
+    expect(find.widgetWithText(StatTile, '-0.50 kg'), findsOneWidget);
     expect(find.text('72.50 kg'), findsNWidgets(2));
     expect(find.widgetWithText(StatTile, '0.00 kg'), findsOneWidget);
   });
@@ -215,7 +205,7 @@ void main() {
     expect(find.text('70.00 kg'), findsNothing);
 
     // Each tile converts before rounding, so its digits, sign and arrow agree.
-    expect(find.widgetWithText(StatTile, '-1.54 lbs'), findsOneWidget);
+    expect(find.widgetWithText(StatTile, '-5.95 lbs'), findsOneWidget);
     expect(find.widgetWithText(StatTile, '-1.54 lbs/wk'), findsOneWidget);
     expect(find.text('≈ -6.61 lbs/month'), findsOneWidget);
     expect(find.text('low 154.32 on ${shortDate(today)}'), findsOneWidget);

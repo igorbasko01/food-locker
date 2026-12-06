@@ -6,7 +6,7 @@ import 'package:food_locker/features/weight/data/weight.dart';
 /// A week is measured against the one immediately before it, mean to mean, so
 /// consecutive cells tile the timeline instead of each measuring its own
 /// interior and discarding what happened across the boundary. Means rather
-/// than endpoints, as in `WeightAnalytics.weeklyChange`: averaging damps
+/// than endpoints: averaging damps
 /// day-to-day water weight, so a cell no longer turns on whichever two days
 /// happened to bracket the week.
 ///
