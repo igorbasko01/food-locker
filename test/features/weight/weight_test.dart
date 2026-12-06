@@ -71,6 +71,16 @@ void main() {
       expect(change.value(metric), 0);
     });
 
+    test('stringify unsigned prints only the magnitude', () {
+      expect(WeightChange(-2.7, metric).stringify(metric, signed: false), '2.70 kg');
+      expect(WeightChange(1.4, metric).stringify(metric, signed: false), '1.40 kg');
+      expect(
+        WeightChange(-0.7, metric).stringify(imperial, signed: false),
+        '1.54 lbs',
+      );
+      expect(WeightChange(0, metric).stringify(metric, signed: false), '0.00 kg');
+    });
+
     test('value is rounded to what stringify prints, in the system', () {
       final change = WeightChange(0.7, metric);
       expect(change.value(imperial), closeTo(1.54, 1e-9));

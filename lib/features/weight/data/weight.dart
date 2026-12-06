@@ -82,10 +82,16 @@ class WeightChange {
       _roundTo(system.weightFromKilograms(_kilograms), decimals);
 
   /// `+0.05 kg`, `-1.54 lbs`, and an unsigned `0.00 kg` once it rounds to zero.
-  String stringify(MeasurementSystem system, {int decimals = 2}) {
+  /// With [signed] false, only the magnitude: `1.54 lbs` either way.
+  String stringify(
+    MeasurementSystem system, {
+    int decimals = 2,
+    bool signed = true,
+  }) {
     final rounded = value(system, decimals: decimals);
     final magnitude =
         '${rounded.abs().toStringAsFixed(decimals)} ${system.weightSymbol}';
+    if (!signed) return magnitude;
     if (rounded > 0) return '+$magnitude';
     if (rounded < 0) return '-$magnitude';
     return magnitude;

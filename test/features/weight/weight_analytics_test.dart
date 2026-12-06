@@ -17,108 +17,6 @@ void main() {
   Future<void> log(DateTime date, double value) =>
       repository.saveWeight(WeightEntry(date: date, weight: Weight(value, MeasurementSystem.metric)));
 
-  group('weeklyChange', () {
-    // A Wednesday: its week opens Sunday 2024-01-07, so the most recent
-    // complete week is 2023-12-31..2024-01-06 and the one before it
-    // 2023-12-24..2023-12-30.
-    final asOf = DateTime(2024, 1, 10);
-
-    test('has no delta with nothing logged', () {
-      expect(analytics.weeklyChange(asOf: asOf).delta, isNull);
-    });
-
-    test('names the two weeks it compares', () {
-      final week = analytics.weeklyChange(asOf: asOf);
-
-      expect(week.weekStart, DateTime(2023, 12, 31));
-      expect(week.previousWeekStart, DateTime(2023, 12, 24));
-    });
-
-    test('is the difference of the two weeks\' means', () async {
-      await log(DateTime(2023, 12, 24), 80.0);
-      await log(DateTime(2023, 12, 27), 80.0);
-      await log(DateTime(2023, 12, 30), 80.0);
-      await log(DateTime(2023, 12, 31), 79.0);
-      await log(DateTime(2024, 1, 3), 79.0);
-      await log(DateTime(2024, 1, 6), 79.0);
-
-      final week = analytics.weeklyChange(asOf: asOf);
-
-      expect(week.delta?.value(MeasurementSystem.metric), closeTo(-1.0, 1e-9));
-      expect(week.count, 3);
-      expect(week.previousCount, 3);
-    });
-
-    test('averages rather than comparing endpoints', () async {
-      await log(DateTime(2023, 12, 24), 81.0);
-      await log(DateTime(2023, 12, 30), 79.0);
-      await log(DateTime(2023, 12, 31), 79.0);
-      await log(DateTime(2024, 1, 2), 78.0);
-      await log(DateTime(2024, 1, 6), 77.0);
-
-      // Endpoint-to-endpoint would read 77.0 - 79.0; the means read 78.0 - 80.0.
-      expect(analytics.weeklyChange(asOf: asOf).delta?.value(MeasurementSystem.metric), closeTo(-2.0, 1e-9));
-    });
-
-    test('reports a week that spans only a day or two', () async {
-      await log(DateTime(2023, 12, 24), 80.0);
-      await log(DateTime(2023, 12, 30), 80.0);
-      await log(DateTime(2023, 12, 31), 79.0);
-      await log(DateTime(2024, 1, 1), 79.0);
-
-      expect(analytics.weeklyChange(asOf: asOf).delta?.value(MeasurementSystem.metric), closeTo(-1.0, 1e-9));
-    });
-
-    test('counts the weigh-ins behind a one-a-side figure', () async {
-      await log(DateTime(2023, 12, 27), 80.0);
-      await log(DateTime(2024, 1, 3), 79.0);
-
-      final week = analytics.weeklyChange(asOf: asOf);
-
-      expect(week.delta?.value(MeasurementSystem.metric), closeTo(-1.0, 1e-9));
-      expect(week.count, 1);
-      expect(week.previousCount, 1);
-    });
-
-    test('has no delta when only one week holds anything', () async {
-      await log(DateTime(2023, 12, 31), 79.0);
-      await log(DateTime(2024, 1, 3), 79.0);
-      await log(DateTime(2024, 1, 6), 79.0);
-
-      final week = analytics.weeklyChange(asOf: asOf);
-
-      expect(week.delta, isNull);
-      expect(week.count, 3);
-      expect(week.previousCount, 0);
-    });
-
-    test('ignores the week in progress', () async {
-      await log(DateTime(2023, 12, 24), 80.0);
-      await log(DateTime(2023, 12, 27), 80.0);
-      await log(DateTime(2023, 12, 30), 80.0);
-      await log(DateTime(2023, 12, 31), 79.0);
-      await log(DateTime(2024, 1, 3), 79.0);
-      await log(DateTime(2024, 1, 6), 79.0);
-      // Sunday to Wednesday of the current week, far off the trend.
-      await log(DateTime(2024, 1, 7), 60.0);
-      await log(DateTime(2024, 1, 10), 60.0);
-
-      expect(analytics.weeklyChange(asOf: asOf).delta?.value(MeasurementSystem.metric), closeTo(-1.0, 1e-9));
-    });
-
-    test('is the same week the heatmap draws second from the end', () async {
-      await log(DateTime(2023, 12, 24), 81.0);
-      await log(DateTime(2023, 12, 30), 79.0);
-      await log(DateTime(2023, 12, 31), 79.0);
-      await log(DateTime(2024, 1, 6), 77.0);
-      await log(DateTime(2024, 1, 8), 60.0);
-
-      final grid = analytics.weeklyChanges(asOf: asOf);
-
-      expect(analytics.weeklyChange(asOf: asOf), grid[grid.length - 2]);
-    });
-  });
-
   group('trendPerWeek', () {
     // The 30-day window ending here opens on 2024-01-01.
     final asOf = DateTime(2024, 1, 30);
@@ -231,6 +129,64 @@ void main() {
       await log(today, 74.0);
 
       expect(analytics.latestEntry?.weight.value(MeasurementSystem.metric), 74.0);
+    });
+  });
+
+  group('highest and changeFromHighest', () {
+    test('are null with nothing logged', () {
+      expect(analytics.highestEntry, isNull);
+      expect(analytics.changeFromHighest, isNull);
+    });
+
+    test('read zero for a single weigh-in', () async {
+      await log(DateTime(2024, 1, 15), 72.0);
+
+      expect(analytics.highestEntry?.weight.value(MeasurementSystem.metric), 72.0);
+      expect(analytics.changeFromHighest?.value(MeasurementSystem.metric), 0.0);
+    });
+
+    test('read zero when the latest weigh-in is the peak', () async {
+      await log(DateTime(2024, 1, 1), 72.0);
+      await log(DateTime(2024, 1, 15), 80.0);
+
+      expect(analytics.highestEntry?.date, DateTime(2024, 1, 15));
+      expect(analytics.changeFromHighest?.value(MeasurementSystem.metric), 0.0);
+    });
+
+    test('measure the loss since the peak', () async {
+      await log(DateTime(2024, 1, 1), 78.0);
+      await log(DateTime(2024, 1, 8), 82.5);
+      await log(DateTime(2024, 1, 15), 76.0);
+
+      expect(analytics.highestEntry?.date, DateTime(2024, 1, 8));
+      expect(analytics.changeFromHighest?.value(MeasurementSystem.metric), closeTo(-6.5, 1e-9));
+    });
+
+    test('date the peak at the last time it was reached', () async {
+      await log(DateTime(2024, 1, 1), 80.0);
+      await log(DateTime(2024, 1, 8), 80.0);
+      await log(DateTime(2024, 1, 15), 75.0);
+
+      expect(analytics.highestEntry?.date, DateTime(2024, 1, 8));
+    });
+
+    test('leave out a weigh-in dated ahead of today', () async {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      await log(today, 74.0);
+      await log(DateTime(today.year, today.month, today.day + 3), 90.0);
+
+      expect(analytics.highestEntry?.weight.value(MeasurementSystem.metric), 74.0);
+      expect(analytics.changeFromHighest?.value(MeasurementSystem.metric), 0.0);
+    });
+
+    test('display in the imperial system', () async {
+      await log(DateTime(2024, 1, 1), 80.0);
+      await log(DateTime(2024, 1, 15), 75.0);
+
+      final change = analytics.changeFromHighest!;
+      expect(change.value(MeasurementSystem.imperial), -11.02);
+      expect(change.stringify(MeasurementSystem.imperial), '-11.02 lbs');
     });
   });
 }

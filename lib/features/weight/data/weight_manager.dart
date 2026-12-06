@@ -99,9 +99,11 @@ class WeightManager extends ChangeNotifier {
   /// How far the latest weigh-in sits above the all-time low; never negative.
   WeightChange? get changeFromLowest => _analytics.changeFromLowest;
 
-  /// Last complete week's mean weight against the week before it, carrying the
-  /// periods and weigh-in counts the tile labels the figure with.
-  WeeklyWeightChange get weeklyChange => _analytics.weeklyChange();
+  /// The weigh-in holding the all-time high, for dating the peak.
+  WeightEntry? get highestEntry => _analytics.highestEntry;
+
+  /// The latest weigh-in against the all-time high; never positive.
+  WeightChange? get changeFromHighest => _analytics.changeFromHighest;
 
   /// The 30-day least-squares trend, as weight per week.
   WeightChange? get trendPerWeek => _analytics.trendPerWeek();

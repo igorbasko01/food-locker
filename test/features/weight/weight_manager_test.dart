@@ -45,39 +45,14 @@ void main() {
       expect(manager.changeFromLowest?.value(MeasurementSystem.metric), closeTo(2.0, 1e-9));
     });
 
-    test('weeklyChange carries the periods and counts behind the figure',
+    test('changeFromHighest measures the latest weigh-in against the peak',
         () async {
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final thisWeek = DateTime(
-        today.year,
-        today.month,
-        today.day - (today.weekday % 7),
-      );
-      final lastWeek = DateTime(
-        thisWeek.year,
-        thisWeek.month,
-        thisWeek.day - 7,
-      );
-      final weekBefore = DateTime(
-        thisWeek.year,
-        thisWeek.month,
-        thisWeek.day - 14,
-      );
-      await manager.addWeight(weekBefore, Weight(80.0, MeasurementSystem.metric));
-      await manager.addWeight(
-        DateTime(weekBefore.year, weekBefore.month, weekBefore.day + 1),
-        Weight(80.0, MeasurementSystem.metric),
-      );
-      await manager.addWeight(lastWeek, Weight(79.0, MeasurementSystem.metric));
+      await manager.addWeight(DateTime(2023, 1, 1), Weight(80.0, MeasurementSystem.metric));
+      await manager.addWeight(DateTime(2023, 2, 1), Weight(84.0, MeasurementSystem.metric));
+      await manager.addWeight(DateTime(2023, 3, 1), Weight(77.0, MeasurementSystem.metric));
 
-      final week = manager.weeklyChange;
-
-      expect(week.delta?.value(MeasurementSystem.metric), closeTo(-1.0, 1e-9));
-      expect(week.weekStart, lastWeek);
-      expect(week.previousWeekStart, weekBefore);
-      expect(week.count, 1);
-      expect(week.previousCount, 2);
+      expect(manager.highestEntry?.date, DateTime(2023, 2, 1));
+      expect(manager.changeFromHighest?.value(MeasurementSystem.metric), closeTo(-7.0, 1e-9));
     });
 
     group('history', () {

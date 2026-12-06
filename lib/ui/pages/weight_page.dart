@@ -3,7 +3,6 @@ import 'package:food_locker/core/date_format.dart';
 import 'package:food_locker/core/units.dart';
 import 'package:food_locker/features/settings/data/settings_manager.dart';
 import 'package:food_locker/features/weight/data/bmi.dart';
-import 'package:food_locker/features/weight/data/weekly_weight_change.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import 'package:food_locker/features/weight/data/weight_manager.dart';
 import 'package:food_locker/ui/widgets/add_weight_dialog.dart';
@@ -59,9 +58,10 @@ class WeightPage extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   child: Row(
                     children: [
-                      _buildWeeklyChangeTile(
+                      _buildMaxLostTile(
                         context,
-                        weightManager.weeklyChange,
+                        weightManager.changeFromHighest,
+                        weightManager.highestEntry,
                         system,
                       ),
                       const SizedBox(width: 8),
@@ -201,20 +201,25 @@ class WeightPage extends StatelessWidget {
     }
   }
 
-  Widget _buildWeeklyChangeTile(
+  Widget _buildMaxLostTile(
     BuildContext context,
-    WeeklyWeightChange week,
+    WeightChange? change,
+    WeightEntry? highest,
     MeasurementSystem system,
   ) {
-    final change = week.delta;
-    if (change == null) return _missingStatTile('Weekly change');
+    if (change == null || highest == null) {
+      return _missingStatTile('Max lost');
+    }
 
+    // The label already says "lost", so the amount prints unsigned while the
+    // colour and arrow still follow the change: down for any loss.
     final rounded = change.value(system);
+    final peak = highest.weight.stringify(system, withSymbol: false);
     return Expanded(
       child: StatTile(
-        label: 'Weekly change',
-        value: change.stringify(system),
-        subLabel: _weeklyChangeWeeks(week),
+        label: 'Max lost',
+        value: change.stringify(system, signed: false),
+        subLabel: 'from $peak on ${shortDate(highest.date)}',
         valueColor: _directionColor(context, rounded),
         icon: _directionIcon(rounded),
       ),
@@ -380,15 +385,6 @@ class _Bmi extends StatelessWidget {
     );
   }
 }
-
-/// The two weeks the weekly-change figure came from, each named by the Sunday
-/// it opens.
-///
-/// The comparison skips the week in progress, so an unlabelled tile reads as
-/// this week against last when it is up to six days behind. What each week's
-/// mean rests on is the heatmap cell's story, not the tile's.
-String _weeklyChangeWeeks(WeeklyWeightChange week) =>
-    '${shortDate(week.weekStart)} vs ${shortDate(week.previousWeekStart)}';
 
 /// The tile a statistic the store has too little for falls back to.
 Widget _missingStatTile(String label) =>
