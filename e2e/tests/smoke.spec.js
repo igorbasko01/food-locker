@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { stubWakeLock, collectErrors, enableSemantics, tab, biteCount } = require('./helpers');
+const { stubWakeLock, collectErrors, enableSemantics, tab, biteCount, addWeight } = require('./helpers');
 
 test('web app smoke: navigation, weight, bites, persistence, offline', async ({ context, page }) => {
   await stubWakeLock(context);
@@ -24,21 +24,7 @@ test('web app smoke: navigation, weight, bites, persistence, offline', async ({ 
   });
 
   await test.step('add weight 77.7', async () => {
-    await tab(page, 'Weight').click();
-    await page.waitForTimeout(500);
-    // The add FAB has no semantic label: it's the last unlabelled button.
-    const unlabelled = page.locator('flt-semantics[role=button]').filter({ hasText: /^$/ });
-    if ((await unlabelled.count()) > 0) {
-      await unlabelled.last().click();
-    } else {
-      const viewport = page.viewportSize();
-      await page.mouse.click(viewport.width - 44, viewport.height - 80 - 44);
-    }
-    await expect(page.getByText('Log Weight').first()).toBeVisible();
-    // keyboard.type, not fill/focus: Flutter only receives keys after a real click.
-    await page.getByRole('textbox', { name: /Weight/ }).click();
-    await page.keyboard.type('77.7');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await addWeight(page, '77.7');
     await expect(page.getByText(/77\.7/).first()).toBeVisible();
     // The only weigh-in is the peak; the amount lost prints unsigned.
     await expect(page.getByText(/^Max lost: 0\.00 kg, from 77\.70/)).toBeVisible();
