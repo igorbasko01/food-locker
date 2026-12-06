@@ -43,16 +43,86 @@ function tab(page, label) {
   return page.getByRole('button', { name: new RegExp(`^${label}\\s+Tab \\d of 4`) });
 }
 
-// The leaf semantics text right after the "Today's Bites" label.
-async function biteCount(page) {
-  const texts = await page.locator('flt-semantics').evaluateAll((elements) =>
+// Every leaf semantics node's label or text, in tree order.
+function semanticsTexts(page) {
+  return page.locator('flt-semantics').evaluateAll((elements) =>
     elements
       .filter((e) => ![...e.children].some((c) => c.tagName === 'FLT-SEMANTICS'))
       .map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim())
       .filter(Boolean),
   );
+}
+
+// The leaf semantics text right after the "Today's Bites" label.
+async function biteCount(page) {
+  const texts = await semanticsTexts(page);
   const i = texts.indexOf("Today's Bites");
   return i >= 0 ? parseInt(texts[i + 1], 10) : NaN;
 }
 
-module.exports = { stubWakeLock, collectErrors, enableSemantics, tab, biteCount };
+// A StatTile reads as one node, "<label>: <value>[, <sub-line>]"; null if absent.
+async function statTile(page, label) {
+  const texts = await semanticsTexts(page);
+  return texts.find((t) => t.startsWith(`${label}:`)) ?? null;
+}
+
+// Logs a weigh-in from the Weight tab's add button. A [date] is typed into the
+// date picker's input mode as mm/dd/yyyy, so the page must run under en-US;
+// without one the dialog keeps today.
+async function addWeight(page, weight, date) {
+  await tab(page, 'Weight').click();
+  await page.waitForTimeout(500);
+  // The add FAB has no semantic label: it's the last unlabelled button.
+  const unlabelled = page.locator('flt-semantics[role=button]').filter({ hasText: /^$/ });
+  if ((await unlabelled.count()) > 0) {
+    await unlabelled.last().click();
+  } else {
+    const viewport = page.viewportSize();
+    await page.mouse.click(viewport.width - 44, viewport.height - 80 - 44);
+  }
+  await expect(page.getByText('Log Weight').first()).toBeVisible();
+  if (date) {
+    // The date button is labelled with the selected date, e.g. "Sun, 12/6/2026".
+    await page.getByRole('button', { name: /\d+\/\d+\/\d{4}/ }).click();
+    await page.getByRole('button', { name: 'Switch to input' }).click();
+    await page.getByRole('textbox', { name: /Enter Date/ }).click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(usDate(date));
+    await page.getByRole('button', { name: 'OK' }).click();
+    await expect(page.getByRole('button', { name: new RegExp(usDate(date)) })).toBeVisible();
+  }
+  // keyboard.type, not fill/focus: Flutter only receives keys after a real click.
+  const field = page.getByRole('textbox', { name: /Weight/ });
+  await field.click();
+  // Right after the date picker closes, Flutter can drop the first keystroke.
+  await page.waitForTimeout(300);
+  await page.keyboard.type(String(weight));
+  await expect(field).toHaveValue(String(weight));
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
+}
+
+// A local calendar day [daysAgo] days before today.
+function daysAgo(days) {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - days);
+  return d;
+}
+
+// en-US numeric date without padding, e.g. "12/6/2026" (Flutter's yMd).
+function usDate(d) {
+  return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
+}
+
+module.exports = {
+  stubWakeLock,
+  collectErrors,
+  enableSemantics,
+  tab,
+  biteCount,
+  statTile,
+  addWeight,
+  daysAgo,
+  usDate,
+};
