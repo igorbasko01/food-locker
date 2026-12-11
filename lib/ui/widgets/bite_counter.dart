@@ -8,34 +8,27 @@ import 'package:food_locker/ui/widgets/pacing_zone_style.dart';
 import 'package:provider/provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-/// The main bite-logging screen.
+/// The bite counter: today's count, the current meal's, and the big tap target
+/// that logs a bite and shows the pacing zone.
 ///
-/// One big tap = one bite, recorded immediately and never blocked; the day's
-/// running count — the headline metric — sits above the button and re-queries
-/// after every tap. The button itself is the pacing surface, colouring the
-/// current zone derived from the time since the last bite.
-///
-/// Logging a meal is a stop-start affair — you eat a bite, tap, wait, eat
-/// again — and those gaps can be longer than the system screen timeout, which
-/// would blank the screen mid-meal. So each tap keeps the screen awake across
-/// the whole pacing interval — until the `b2` boundary (when the next bite is
-/// recommended) plus a [_clearGrace] cushion — resetting that window on every
-/// bite. Once it lapses with no new bite the wake-lock is released and the
-/// OS's normal sleep behaviour resumes. The lock is also released whenever the
-/// tab is hidden, the app is backgrounded, or this page is disposed, so it
-/// never leaks beyond this screen.
-class BitePage extends StatefulWidget {
-  const BitePage({super.key, this.isActive = true});
+/// Logging a meal is a stop-start affair, and the gaps between bites can be
+/// longer than the system screen timeout. So each tap keeps the screen awake
+/// until the `b2` boundary plus [_clearGrace], re-armed on every bite. The lock
+/// is released when that window lapses, when [isActive] turns false, when the
+/// app is backgrounded, and on dispose, so it never leaks beyond this widget.
+class BiteCounter extends StatefulWidget {
+  const BiteCounter({super.key, this.isActive = true});
 
-  /// Whether this page is the visible tab. When `false` the wake-lock is
-  /// released so it does not hold the screen on from behind another tab.
+  /// Whether the tab holding this counter is visible. When `false` the
+  /// wake-lock is released so it does not hold the screen on from behind
+  /// another tab.
   final bool isActive;
 
   @override
-  State<BitePage> createState() => _BitePageState();
+  State<BiteCounter> createState() => _BiteCounterState();
 }
 
-class _BitePageState extends State<BitePage> with WidgetsBindingObserver {
+class _BiteCounterState extends State<BiteCounter> with WidgetsBindingObserver {
   /// Extra time the screen is held awake past the `b2` boundary, so it does not
   /// blank the instant the next bite becomes due.
   static const Duration _clearGrace = Duration(seconds: 15);
@@ -50,10 +43,10 @@ class _BitePageState extends State<BitePage> with WidgetsBindingObserver {
   }
 
   @override
-  void didUpdateWidget(BitePage oldWidget) {
+  void didUpdateWidget(BiteCounter oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.isActive) {
-      // Left the Bite tab: drop the lock immediately rather than waiting out
+      // Left this tab: drop the lock immediately rather than waiting out
       // the remainder of the window on some other screen.
       _releaseWakelock();
     } else if (!oldWidget.isActive) {
@@ -70,7 +63,7 @@ class _BitePageState extends State<BitePage> with WidgetsBindingObserver {
       // Nothing to keep awake once the app is no longer in the foreground.
       _releaseWakelock();
     } else if (widget.isActive) {
-      // Resumed onto the Bite tab: the app may have sat backgrounded across a
+      // Resumed onto this tab: the app may have sat backgrounded across a
       // day boundary or the end of a meal, so re-read the store.
       _refreshBiteState();
     }
@@ -121,76 +114,58 @@ class _BitePageState extends State<BitePage> with WidgetsBindingObserver {
 
     if (biteManager.isUnavailable) return const _UnavailableNotice();
 
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          // Force full width: inside the app shell's IndexedStack (loose sizing)
-          // this bare Column would otherwise shrink to the button's width and pin
-          // left, off-centre from the app-bar title.
-          child: SizedBox(
-            width: double.infinity,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const Spacer(),
-                Text(
-                  "Today's Bites",
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${biteManager.todayCount}',
-                  style: theme.textTheme.displayLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-                // The in-progress sitting's running count, shown only while a
-                // meal is actually underway (0 once the sitting has ended).
-                if (biteManager.currentMealBites > 0) ...[
-                  const SizedBox(height: 4),
-                  Semantics(
-                    label:
-                        'Current meal: ${biteManager.currentMealBites} bites',
-                    excludeSemantics: true,
-                    child: Text(
-                      'This meal: ${biteManager.currentMealBites}',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-                const Spacer(),
-                _BiteButton(
-                  zone: biteManager.pacingZone,
-                  remaining: biteManager.isPacing
-                      ? biteManager.b2 -
-                          (biteManager.sinceLastBite ?? Duration.zero)
-                      : null,
-                  onTap: _handleBite,
-                ),
-                const Spacer(),
-                Text(
-                  'Tap for each bite',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
+    return Column(
+      children: [
+        Text(
+          "Today's Bites",
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.5,
+          ),
+        ),
+        Text(
+          '${biteManager.todayCount}',
+          style: theme.textTheme.displayMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: theme.colorScheme.primary,
+          ),
+        ),
+        // Reserves the line's height even between meals, so the button below
+        // doesn't jump when a meal starts or ends.
+        Semantics(
+          label: biteManager.currentMealBites > 0
+              ? 'Current meal: ${biteManager.currentMealBites} bites'
+              : null,
+          excludeSemantics: true,
+          child: Text(
+            biteManager.currentMealBites > 0
+                ? 'This meal: ${biteManager.currentMealBites}'
+                : '',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ),
-      ),
+        const SizedBox(height: 16),
+        _BiteButton(
+          zone: biteManager.pacingZone,
+          remaining: biteManager.isPacing
+              ? biteManager.b2 - (biteManager.sinceLastBite ?? Duration.zero)
+              : null,
+          onTap: _handleBite,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Tap for each bite',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -202,38 +177,30 @@ class _UnavailableNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.error_outline,
-                  size: 48,
-                  color: theme.colorScheme.error,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  "Couldn't open your bite log.",
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  kIsWeb
-                      ? 'Refresh the page to try again.'
-                      : 'Restart the app to try again.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
+            const SizedBox(height: 16),
+            Text(
+              "Couldn't open your bite log.",
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
             ),
-          ),
+            const SizedBox(height: 8),
+            Text(
+              kIsWeb
+                  ? 'Refresh the page to try again.'
+                  : 'Restart the app to try again.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -274,8 +241,8 @@ class _BiteButton extends StatelessWidget {
         // Animate zone-colour changes so they glide instead of snapping.
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOut,
-        width: 220,
-        height: 220,
+        width: 200,
+        height: 200,
         decoration: BoxDecoration(
           color: style.fillColor,
           shape: BoxShape.circle,
@@ -304,7 +271,7 @@ class _BiteButton extends StatelessWidget {
                   children: [
                     Icon(
                       Icons.restaurant_rounded,
-                      size: 60,
+                      size: 52,
                       color: style.onFillColor,
                     ),
                     const SizedBox(height: 8),

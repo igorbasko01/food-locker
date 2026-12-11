@@ -11,15 +11,17 @@ import 'package:food_locker/ui/widgets/meal_breakdown_list.dart';
 import 'package:food_locker/ui/widgets/stat_tile.dart';
 import 'package:provider/provider.dart';
 
-/// The read-only Bite Analytics dashboard, reached from the chart button in the
-/// Bite tab's app bar.
+/// The read-only Bite Analytics dashboard: the Bite tab's content.
 ///
-/// Self-contained: it owns its own [Scaffold]/[AppBar] (with the automatic back
-/// arrow) so it does not fight the app shell's shared chrome, and loads its data
-/// once through a per-screen [BiteAnalyticsController]. It shows a spinner while
-/// loading and a global empty state when no bites have ever been logged.
+/// Loads its data through a per-screen [BiteAnalyticsController], and reloads
+/// each time the tab becomes visible, since bites are logged on Home. It shows
+/// a spinner on the first load and a global empty state when no bites have ever
+/// been logged.
 class BiteAnalyticsPage extends StatefulWidget {
-  const BiteAnalyticsPage({super.key});
+  const BiteAnalyticsPage({super.key, this.isActive = true});
+
+  /// Whether the Bite tab is visible; turning true reloads the data.
+  final bool isActive;
 
   @override
   State<BiteAnalyticsPage> createState() => _BiteAnalyticsPageState();
@@ -38,6 +40,12 @@ class _BiteAnalyticsPageState extends State<BiteAnalyticsPage> {
   }
 
   @override
+  void didUpdateWidget(BiteAnalyticsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) _controller.load();
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -46,7 +54,6 @@ class _BiteAnalyticsPageState extends State<BiteAnalyticsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Bite Analytics')),
       body: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) {
@@ -364,7 +371,7 @@ class _WeightLine extends StatelessWidget {
 }
 
 /// Shown when the bite log is empty: there is nothing to analyse until bites
-/// are logged on the Bite tab.
+/// are logged on Home.
 class _EmptyAnalytics extends StatelessWidget {
   const _EmptyAnalytics();
 
@@ -390,7 +397,7 @@ class _EmptyAnalytics extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Log bites on the Bite tab to see your trends here.',
+              'Log bites on the Home tab to see your trends here.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

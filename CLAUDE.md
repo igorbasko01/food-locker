@@ -30,7 +30,7 @@ Flutter is available in Claude Code cloud sessions: the cloud environment instal
 
 ## Architecture
 
-Code is organized as `lib/features/<feature>/data` (domain + persistence) and `lib/ui` (`pages/`, `widgets/`, shell, theme). The dependency wiring lives in `lib/main.dart`: Hive is initialized and the `weights` box opened, the Drift `BiteDatabase` is opened, and both features' repositories/managers, plus the `BraceletManager`, are provided through a `MultiProvider` before `runApp`. `AppShell` is a four-tab `BottomNavigationBar` (Home / Weight / Bite / Settings) over an `IndexedStack`.
+Code is organized as `lib/features/<feature>/data` (domain + persistence) and `lib/ui` (`pages/`, `widgets/`, shell, theme). The dependency wiring lives in `lib/main.dart`: Hive is initialized and the `weights` box opened, the Drift `BiteDatabase` is opened, and both features' repositories/managers, plus the `BraceletManager`, are provided through a `MultiProvider` before `runApp`. `AppShell` is a four-tab `BottomNavigationBar` (Home / Weight / Bite / Settings) over an `IndexedStack`. Home is the daily-actions screen: the weekly heatmap, a button that logs today's weight or edits it once logged (it never shows the figure), and the bite counter (`BiteCounter`, which also holds the meal wake-lock). The Bite tab is the `BiteAnalyticsPage`, which reloads each time it is shown.
 
 Key layering for the weight feature:
 
@@ -49,7 +49,7 @@ The bite feature mirrors this shape (interface + manager) on Drift instead of Hi
 
 - **`BiteDatabase`** (`bite_database.dart`) — two tables: `bites` (append-only `at_ms` epoch-millis log; only the raw timestamp is stored) and `pacing_config` (versioned `b1_s`/`b2_s` thresholds, a slowly-changing dimension seeded with a default on first run).
 - **`BiteRepository`** — persistence interface; `DriftBiteRepository` is the production impl, injected as a `Provider<BiteRepository>`.
-- **`BiteManager extends ChangeNotifier`** — UI state for the Bite tab: owns today's count and drives the pacing ticker/zone in memory. Counts, inter-bite deltas, and pacing zones (`PacingZone`) are all **derived at read time** from the stored timestamps, never persisted.
+- **`BiteManager extends ChangeNotifier`** — UI state for the bite counter on Home: owns today's count and drives the pacing ticker/zone in memory. Counts, inter-bite deltas, and pacing zones (`PacingZone`) are all **derived at read time** from the stored timestamps, never persisted.
 
 ### Bracelet (Android only)
 

@@ -38,7 +38,7 @@ On failure, traces and screenshots land in `test-results/`; open a trace with
   `flt-semantics-placeholder` is clicked (`enableSemantics` in `tests/helpers.js`).
 - Type into text fields by clicking the textbox and using `page.keyboard.type`;
   `fill` and `focus` don't reach Flutter.
-- Headless Chromium denies the Screen Wake Lock API the Bite tab requests, so
+- Headless Chromium denies the Screen Wake Lock API the bite counter requests, so
   the tests stub `navigator.wakeLock.request`.
 - `addWeight` in `tests/helpers.js` logs a weigh-in, optionally on another day:
   it opens the date picker, switches to input mode and types `m/d/yyyy`, so a

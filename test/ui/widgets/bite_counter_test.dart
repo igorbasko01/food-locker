@@ -5,10 +5,10 @@ import 'package:food_locker/features/bite/data/bite_analytics.dart';
 import 'package:food_locker/features/bite/data/bite_database.dart';
 import 'package:food_locker/features/bite/data/bite_manager.dart';
 import 'package:food_locker/features/bite/data/bite_repository.dart';
-import 'package:food_locker/ui/pages/bite_page.dart';
+import 'package:food_locker/ui/widgets/bite_counter.dart';
 import 'package:provider/provider.dart';
 
-/// The "This meal: N" line on [BitePage]: present while a sitting is in
+/// The "This meal: N" line on [BiteCounter]: present while a sitting is in
 /// progress, absent once it has ended.
 void main() {
   const config = PacingConfig(id: 1, effectiveMs: 0, b1S: 15, b2S: 30);
@@ -23,7 +23,7 @@ void main() {
       MaterialApp(
         home: ChangeNotifierProvider<BiteManager>.value(
           value: manager,
-          child: const BitePage(),
+          child: const Scaffold(body: BiteCounter()),
         ),
       ),
     );

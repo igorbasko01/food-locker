@@ -32,6 +32,7 @@ class BiteAnalyticsController extends ChangeNotifier {
   static const int dailyBitesWindow = 30;
 
   bool _isLoading = true;
+  bool _hasLoaded = false;
 
   /// Whether the initial load is still in flight.
   bool get isLoading => _isLoading;
@@ -147,11 +148,14 @@ class BiteAnalyticsController extends ChangeNotifier {
   /// today metric independent of [selectedDay].
   int get mealsToday => _mealsToday;
 
-  /// Loads the analytics for the screen, notifying at the start and end so the
-  /// spinner shows while the store is read.
+  /// Loads the analytics for the screen. The first load notifies at the start
+  /// so the spinner shows while the store is read; later reloads keep the
+  /// current figures on screen until the new ones replace them.
   Future<void> load() async {
-    _isLoading = true;
-    notifyListeners();
+    if (!_hasLoaded) {
+      _isLoading = true;
+      notifyListeners();
+    }
     _hasAnyBites = await _repository.lastBite() != null;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -173,6 +177,7 @@ class BiteAnalyticsController extends ChangeNotifier {
     _averageMealsLast30 = await _analytics.averageMealsPerDay(from30, to);
     _averageMealSizeLast30 = await _analytics.averageMealSize(from30, to);
     _isLoading = false;
+    _hasLoaded = true;
     notifyListeners();
   }
 }

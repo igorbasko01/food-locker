@@ -15,6 +15,7 @@ import 'package:food_locker/features/settings/data/settings_repository.dart';
 import 'package:food_locker/features/weight/data/weight_manager.dart';
 import 'package:food_locker/features/weight/data/weight_repository.dart';
 import 'package:food_locker/ui/app_shell.dart';
+import 'package:food_locker/ui/widgets/bite_counter.dart';
 import 'package:provider/provider.dart';
 import '../helpers/fake_bracelet_connection.dart';
 import '../helpers/test_repositories.dart';
@@ -56,49 +57,52 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder analyticsButton() => find.widgetWithIcon(IconButton, Icons.bar_chart_rounded);
+  // The bite button is also labelled "Bite", so tabs are found in the bar.
+  Finder navTab(String label) => find.descendant(
+    of: find.byType(BottomNavigationBar),
+    matching: find.text(label),
+  );
 
-  testWidgets('analytics button shows only on the Bite tab', (tester) async {
+  testWidgets('Home holds the bite counter and the weight button', (
+    tester,
+  ) async {
     await pumpShell(tester, _FakeBiteRepository());
 
-    // Home tab (initial): no analytics action.
-    expect(analyticsButton(), findsNothing);
-
-    // Weight tab: still no action.
-    await tester.tap(find.text('Weight'));
-    await tester.pumpAndSettle();
-    expect(analyticsButton(), findsNothing);
-
-    // Bite tab: the action appears.
-    await tester.tap(find.text('Bite'));
-    await tester.pumpAndSettle();
-    expect(analyticsButton(), findsOneWidget);
-
-    // Settings tab: gone again.
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
-    expect(analyticsButton(), findsNothing);
+    expect(find.byType(BiteCounter), findsOneWidget);
+    expect(find.text('Log Weight'), findsOneWidget);
   });
 
-  testWidgets('analytics button opens and pops the analytics page', (tester) async {
+  testWidgets('the Bite tab shows the analytics', (tester) async {
     await pumpShell(tester, _FakeBiteRepository());
 
-    await tester.tap(find.text('Bite'));
+    await tester.tap(navTab('Bite'));
     await tester.pumpAndSettle();
 
-    await tester.tap(analyticsButton());
-    await tester.pumpAndSettle();
-
-    // The self-contained page is on screen with its own app-bar title.
     expect(find.text('Bite Analytics'), findsOneWidget);
     // Empty log → global empty state.
     expect(find.text('No bites logged yet'), findsOneWidget);
+  });
 
-    // Back arrow pops the route.
-    await tester.tap(find.byTooltip('Back'));
+  testWidgets('a bite logged on Home shows on the Bite tab', (tester) async {
+    await pumpShell(tester, _FakeBiteRepository());
+
+    await tester.tap(navTab('Bite'));
     await tester.pumpAndSettle();
-    expect(find.text('Bite Analytics'), findsNothing);
-    expect(analyticsButton(), findsOneWidget);
+    expect(find.text('No bites logged yet'), findsOneWidget);
+
+    await tester.tap(navTab('Home'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byIcon(Icons.restaurant_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.restaurant_rounded));
+    await tester.pump();
+
+    await tester.tap(navTab('Bite'));
+    await tester.pumpAndSettle();
+    expect(find.text('No bites logged yet'), findsNothing);
+
+    // Run out the pacing window the bite started, so its ticker stops.
+    await tester.pump(const Duration(minutes: 5));
   });
 
   group('bracelet button', () {
@@ -109,24 +113,22 @@ void main() {
     Color? iconColor(WidgetTester tester) =>
         tester.widget<Icon>(braceletIcon()).color;
 
-    testWidgets('shows only on the Bite tab, beside analytics', (tester) async {
+    testWidgets('shows only on the Bite tab', (tester) async {
       await pumpShell(tester, _FakeBiteRepository());
       expect(find.byTooltip('Bracelet'), findsNothing);
 
-      await tester.tap(find.text('Bite'));
+      await tester.tap(navTab('Bite'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Bracelet'), findsOneWidget);
-      expect(analyticsButton(), findsOneWidget);
     });
 
     testWidgets('is absent where bracelets are unsupported', (tester) async {
       await pumpShell(tester, _FakeBiteRepository(),
           braceletConnection: const UnsupportedBraceletConnection());
-      await tester.tap(find.text('Bite'));
+      await tester.tap(navTab('Bite'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Bracelet'), findsNothing);
       expect(find.byIcon(Icons.bluetooth), findsNothing);
-      expect(analyticsButton(), findsOneWidget);
     });
 
     testWidgets('is gray while disconnected and blue while connected',
@@ -134,7 +136,7 @@ void main() {
       final connection = FakeBraceletConnection();
       await pumpShell(tester, _FakeBiteRepository(),
           braceletConnection: connection);
-      await tester.tap(find.text('Bite'));
+      await tester.tap(navTab('Bite'));
       await tester.pumpAndSettle();
       expect(iconColor(tester), isNull);
 
@@ -154,7 +156,7 @@ void main() {
 
     testWidgets('opens the bracelet page', (tester) async {
       await pumpShell(tester, _FakeBiteRepository());
-      await tester.tap(find.text('Bite'));
+      await tester.tap(navTab('Bite'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Bracelet'));

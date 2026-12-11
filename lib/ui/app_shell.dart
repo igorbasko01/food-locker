@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:food_locker/core/app_updates.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_manager.dart';
 import 'package:food_locker/ui/pages/bite_analytics_page.dart';
-import 'package:food_locker/ui/pages/bite_page.dart';
 import 'package:food_locker/ui/pages/bracelet_page.dart';
 import 'package:food_locker/ui/pages/home_page.dart';
 import 'package:food_locker/ui/pages/settings_page.dart';
@@ -10,9 +9,9 @@ import 'package:food_locker/ui/pages/weight_page.dart';
 import 'package:provider/provider.dart';
 
 /// The shell's four tabs, in bottom-navigation order. Names the single source
-/// of truth for that order so tab-specific behaviour (the Bite analytics
-/// action, the Bite wake-lock) keys off `AppTab.bite.index` instead of a bare
-/// literal that drifts when the order is reshuffled.
+/// of truth for that order so tab-specific behaviour (the bracelet action, the
+/// bite counter's wake-lock, the analytics reload) keys off `AppTab.x.index`
+/// instead of a bare literal that drifts when the order is reshuffled.
 enum AppTab { home, weight, bite, settings }
 
 class AppShell extends StatefulWidget {
@@ -49,7 +48,12 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  static const List<String> _titles = ['Home', 'Weight', 'Bite', 'Settings'];
+  static const List<String> _titles = [
+    'Home',
+    'Weight',
+    'Bite Analytics',
+    'Settings',
+  ];
 
   void _onTabTapped(int index) {
     setState(() {
@@ -64,24 +68,16 @@ class _AppShellState extends State<AppShell> {
         title: Text(_titles[_currentIndex]),
         actions: [
           if (_currentIndex == AppTab.bite.index) const _BraceletButton(),
-          if (_currentIndex == AppTab.bite.index)
-            IconButton(
-              icon: const Icon(Icons.bar_chart_rounded),
-              tooltip: 'Bite analytics',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const BiteAnalyticsPage()),
-              ),
-            ),
         ],
       ),
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          const HomePage(),
+          // Home's bite counter keeps the screen awake while logging; tell it
+          // whether it is visible so it can release the wake-lock when hidden.
+          HomePage(isActive: _currentIndex == AppTab.home.index),
           const WeightPage(),
-          // The Bite tab keeps the screen awake while logging; tell it whether
-          // it is the visible tab so it can release the wake-lock when hidden.
-          BitePage(isActive: _currentIndex == AppTab.bite.index),
+          BiteAnalyticsPage(isActive: _currentIndex == AppTab.bite.index),
           const SettingsPage(),
         ],
       ),
@@ -101,8 +97,8 @@ class _AppShellState extends State<AppShell> {
             label: 'Weight',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.restaurant_outlined),
-            activeIcon: Icon(Icons.restaurant_rounded),
+            icon: Icon(Icons.bar_chart_outlined),
+            activeIcon: Icon(Icons.bar_chart_rounded),
             label: 'Bite',
           ),
           BottomNavigationBarItem(

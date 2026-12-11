@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:food_locker/core/date_format.dart';
 import 'package:food_locker/core/units.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
+import 'package:food_locker/features/weight/data/weight_manager.dart';
 
 /// Logs or edits one day's weigh-in, in [system].
 ///
@@ -133,5 +134,37 @@ class _AddWeightDialogState extends State<AddWeightDialog> {
         ),
       ],
     );
+  }
+}
+
+/// Opens [AddWeightDialog] to edit [entry], or to log a new weigh-in for today
+/// when [entry] is null, and writes the result through [manager].
+Future<void> showWeightDialog(
+  BuildContext context,
+  WeightManager manager,
+  MeasurementSystem system, {
+  WeightEntry? entry,
+}) async {
+  final result = await showDialog<Map<String, dynamic>>(
+    context: context,
+    builder: (context) => AddWeightDialog(
+      initialDate: entry?.date ?? DateTime.now(),
+      initialWeight: entry?.weight,
+      system: system,
+    ),
+  );
+  if (result == null) return;
+
+  if (result['delete'] == true && entry != null) {
+    await manager.deleteWeight(entry.date);
+    return;
+  }
+
+  final date = result['date'] as DateTime;
+  final typed = result['weight'] as Weight;
+  if (entry != null) {
+    await manager.updateWeight(entry.date, date, typed);
+  } else {
+    await manager.addWeight(date, typed);
   }
 }
