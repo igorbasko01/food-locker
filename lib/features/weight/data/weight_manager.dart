@@ -93,6 +93,9 @@ class WeightManager extends ChangeNotifier {
   /// The most recent weigh-in, the Weight tab's headline figure.
   WeightEntry? get latestEntry => _analytics.latestEntry;
 
+  /// The earliest weigh-in, which the heatmap counts its first week from.
+  WeightEntry? get firstEntry => _analytics.firstEntry;
+
   /// The weigh-in holding [lowestAllTime], for dating the low.
   WeightEntry? get lowestEntry => _analytics.lowestEntry;
 

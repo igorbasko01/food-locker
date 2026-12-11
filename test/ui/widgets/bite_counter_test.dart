@@ -8,8 +8,8 @@ import 'package:food_locker/features/bite/data/bite_repository.dart';
 import 'package:food_locker/ui/widgets/bite_counter.dart';
 import 'package:provider/provider.dart';
 
-/// The "This meal: N" line on [BiteCounter]: present while a sitting is in
-/// progress, absent once it has ended.
+/// The status line under [BiteCounter]'s button: the meal under way and
+/// whether to wait or go ahead, or "No meal yet" once a sitting has ended.
 void main() {
   const config = PacingConfig(id: 1, effectiveMs: 0, b1S: 15, b2S: 30);
 
@@ -42,7 +42,10 @@ void main() {
 
     final manager = await pumpPage(tester, repo);
 
-    expect(find.text('This meal: 3'), findsOneWidget);
+    expect(
+      find.textContaining('Meal · 3 bites · wait', findRichText: true),
+      findsOneWidget,
+    );
 
     manager.dispose();
   });
@@ -58,7 +61,12 @@ void main() {
 
     final manager = await pumpPage(tester, repo);
 
-    expect(find.bySemanticsLabel('Current meal: 2 bites'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'^Current meal: 2 bites, wait \d+ seconds$'),
+      ),
+      findsOneWidget,
+    );
 
     manager.dispose();
     handle.dispose();
@@ -74,9 +82,44 @@ void main() {
 
     final manager = await pumpPage(tester, repo);
 
-    expect(find.textContaining('This meal:'), findsNothing);
+    expect(find.text('No meal yet'), findsOneWidget);
+    expect(find.textContaining('Meal ·', findRichText: true), findsNothing);
 
     manager.dispose();
+  });
+
+  testWidgets('a meal past its wait reads ready', (tester) async {
+    final now = clock.now();
+    final repo = _FakeBiteRepository(config: config, bites: [
+      now.subtract(const Duration(minutes: 2)),
+      now.subtract(const Duration(minutes: 1)),
+    ]);
+
+    final manager = await pumpPage(tester, repo);
+
+    expect(
+      find.text('Meal · 2 bites · ready', findRichText: true),
+      findsOneWidget,
+    );
+
+    manager.dispose();
+  });
+
+  testWidgets('the button names its action and today\'s count',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    final now = clock.now();
+    final repo = _FakeBiteRepository(config: config, bites: [
+      now.subtract(const Duration(minutes: 10)),
+    ]);
+
+    final manager = await pumpPage(tester, repo);
+
+    expect(find.bySemanticsLabel('Log a bite. 1 bite today'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+
+    manager.dispose();
+    handle.dispose();
   });
 
   testWidgets('asks for a restart instead of the counter when the store fails',
@@ -86,7 +129,7 @@ void main() {
     expect(manager.isUnavailable, isTrue);
     expect(find.text("Couldn't open your bite log."), findsOneWidget);
     expect(find.text('Restart the app to try again.'), findsOneWidget);
-    expect(find.text('Tap for each bite'), findsNothing);
+    expect(find.text('Tap the button for each bite'), findsNothing);
 
     await manager.refresh();
 

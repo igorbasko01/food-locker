@@ -4,6 +4,7 @@ import 'package:food_locker/core/units.dart';
 import 'package:food_locker/features/weight/data/weekly_weight_change.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import 'package:food_locker/features/weight/data/weight_analytics.dart';
+import 'package:food_locker/ui/widgets/dashed_outline.dart';
 import 'package:food_locker/ui/widgets/weekly_change_color.dart';
 import 'package:food_locker/ui/widgets/weekly_change_heatmap.dart';
 import 'package:food_locker/ui/widgets/weekly_change_summary.dart';
@@ -33,9 +34,16 @@ void main() {
     WidgetTester tester,
     List<WeeklyWeightChange> weeks, {
     MeasurementSystem system = MeasurementSystem.metric,
+    DateTime? notStartedBefore,
   }) => tester.pumpWidget(
     MaterialApp(
-      home: Scaffold(body: WeeklyChangeHeatmap(weeks: weeks, system: system)),
+      home: Scaffold(
+        body: WeeklyChangeHeatmap(
+          weeks: weeks,
+          system: system,
+          notStartedBefore: notStartedBefore,
+        ),
+      ),
     ),
   );
 
@@ -122,6 +130,59 @@ void main() {
       colors.take(51).every((color) => color == weeklyChangeNoDataColor),
       isTrue,
     );
+  });
+
+  testWidgets('weeks before the first weigh-in are drawn as not started', (
+    tester,
+  ) async {
+    final weeks = emptyYear();
+    // A weigh-in midweek in the eleventh week starts the grid there.
+    final firstWeighIn = weeks[10].weekStart.add(const Duration(days: 3));
+
+    await pump(tester, weeks, notStartedBefore: firstWeighIn);
+    final colors = cellColors(tester);
+
+    expect(colors.take(10).every((c) => c == Colors.transparent), isTrue);
+    expect(
+      colors.skip(10).every((c) => c == weeklyChangeNoDataColor),
+      isTrue,
+    );
+    final dotted = find.byWidgetPredicate(
+      (w) =>
+          w is CustomPaint &&
+          w.foregroundPainter is DashedOutlinePainter &&
+          (w.foregroundPainter as DashedOutlinePainter).color ==
+              weeklyChangeNotStartedColor,
+    );
+    expect(dotted, findsNWidgets(10));
+  });
+
+  testWidgets('the current week with a figure is outlined solid', (
+    tester,
+  ) async {
+    final weeks = emptyYear();
+    weeks[51] = week(0, delta: -0.5);
+
+    await pump(tester, weeks);
+    final borders = tester
+        .widgetList<DecoratedBox>(cells())
+        .map((box) => (box.decoration as BoxDecoration).border)
+        .toList();
+
+    expect(borders.last, isNotNull);
+    expect(borders.take(51).every((border) => border == null), isTrue);
+  });
+
+  testWidgets('an empty current week is outlined dashed', (tester) async {
+    await pump(tester, emptyYear());
+
+    final dashed = find.byWidgetPredicate(
+      (w) =>
+          w is CustomPaint &&
+          w.foregroundPainter is DashedOutlinePainter &&
+          (w.foregroundPainter as DashedOutlinePainter).dash > 0,
+    );
+    expect(dashed, findsOneWidget);
   });
 
   testWidgets('a short list leaves the trailing cells as no data', (

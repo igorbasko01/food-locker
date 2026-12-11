@@ -38,7 +38,7 @@ async function enableSemantics(page) {
 }
 
 // Tab buttons are labelled like "Weight\nTab 2 of 4"; anchoring keeps
-// "Weight" from also matching Home's "Log Weight".
+// "Weight" from also matching Home's "Log weight".
 function tab(page, label) {
   return page.getByRole('button', { name: new RegExp(`^${label}\\s+Tab \\d of 4`) });
 }
@@ -53,11 +53,12 @@ function semanticsTexts(page) {
   );
 }
 
-// The leaf semantics text right after the "Today's Bites" label.
+// Today's count, from the bite button's label: "Log a bite. 3 bites today".
 async function biteCount(page) {
   const texts = await semanticsTexts(page);
-  const i = texts.indexOf("Today's Bites");
-  return i >= 0 ? parseInt(texts[i + 1], 10) : NaN;
+  const label = texts.find((t) => t.startsWith('Log a bite.'));
+  const match = label && label.match(/(\d+) bites? today/);
+  return match ? parseInt(match[1], 10) : NaN;
 }
 
 // A StatTile reads as one node, "<label>: <value>[, <sub-line>]"; null if absent.

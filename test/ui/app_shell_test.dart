@@ -69,7 +69,7 @@ void main() {
     await pumpShell(tester, _FakeBiteRepository());
 
     expect(find.byType(BiteCounter), findsOneWidget);
-    expect(find.text('Log Weight'), findsOneWidget);
+    expect(find.text('Log weight'), findsOneWidget);
   });
 
   testWidgets('the Bite tab shows the analytics', (tester) async {

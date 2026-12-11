@@ -1,13 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:food_locker/core/units.dart';
 import 'package:food_locker/features/weight/data/weekly_weight_change.dart';
+import 'package:food_locker/ui/widgets/dashed_outline.dart';
 import 'package:food_locker/ui/widgets/weekly_change_color.dart';
 import 'package:food_locker/ui/widgets/weekly_change_summary.dart';
 
 /// A year of weekly weight change as a grid of coloured cells.
 ///
 /// Fills row by row, oldest top-left to newest bottom-right, so the last cell
-/// is the week in progress. Holding a cell names the week it covers and the
+/// is the week in progress, outlined in the theme's primary colour. Weeks
+/// before [notStartedBefore] are dotted outlines rather than grey, so they read
+/// as "not started yet" rather than "no change". Holding a cell names the week it covers and the
 /// means its colour came from; dragging carries that readout from cell to
 /// cell, and lifting ends it.
 ///
@@ -19,6 +22,7 @@ class WeeklyChangeHeatmap extends StatefulWidget {
     super.key,
     required this.weeks,
     this.system = MeasurementSystem.metric,
+    this.notStartedBefore,
   });
 
   static const int rows = 4;
@@ -30,6 +34,10 @@ class WeeklyChangeHeatmap extends StatefulWidget {
 
   /// The system the readouts state weights in.
   final MeasurementSystem system;
+
+  /// Weeks that end before the week holding this date are drawn as not
+  /// started. Null marks none.
+  final DateTime? notStartedBefore;
 
   @override
   State<WeeklyChangeHeatmap> createState() => _WeeklyChangeHeatmapState();
@@ -53,6 +61,9 @@ class _WeeklyChangeHeatmapState extends State<WeeklyChangeHeatmap> {
   @override
   Widget build(BuildContext context) {
     final scale = WeeklyChangeScale.forWeeks(widget.weeks);
+    final cutoff = widget.notStartedBefore;
+    final firstWeek = cutoff == null ? null : _weekStart(cutoff);
+    final current = widget.weeks.length - 1;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -81,6 +92,8 @@ class _WeeklyChangeHeatmapState extends State<WeeklyChangeHeatmap> {
                           week: _weekAt(_index(row, column)),
                           scale: scale,
                           system: widget.system,
+                          notStartedBefore: firstWeek,
+                          isCurrent: _index(row, column) == current,
                         ),
                       ),
                   ],
@@ -93,6 +106,10 @@ class _WeeklyChangeHeatmapState extends State<WeeklyChangeHeatmap> {
   }
 
   int _index(int row, int column) => row * WeeklyChangeHeatmap.columns + column;
+
+  /// The Sunday opening [date]'s week, as the weeks in the grid count them.
+  static DateTime _weekStart(DateTime date) =>
+      DateTime(date.year, date.month, date.day - (date.weekday % 7));
 
   WeeklyWeightChange? _weekAt(int index) =>
       index < widget.weeks.length ? widget.weeks[index] : null;
@@ -219,7 +236,13 @@ class _Readout extends StatelessWidget {
 }
 
 class _Cell extends StatelessWidget {
-  const _Cell({required this.week, required this.scale, required this.system});
+  const _Cell({
+    required this.week,
+    required this.scale,
+    required this.system,
+    required this.notStartedBefore,
+    required this.isCurrent,
+  });
 
   /// The week this cell draws, or null past the end of the grid.
   final WeeklyWeightChange? week;
@@ -229,8 +252,51 @@ class _Cell extends StatelessWidget {
 
   final MeasurementSystem system;
 
+  /// The Sunday opening the first week with a weigh-in; earlier weeks are
+  /// drawn as not started. Null marks none.
+  final DateTime? notStartedBefore;
+
+  /// Whether this is the week in progress.
+  final bool isCurrent;
+
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final week = this.week;
+    final start = notStartedBefore;
+    final notStarted =
+        week != null && start != null && week.weekStart.isBefore(start);
+    final hasData = week?.hasData ?? false;
+
+    Widget cell = DecoratedBox(
+      decoration: BoxDecoration(
+        color: notStarted
+            ? Colors.transparent
+            : (week == null
+                  ? weeklyChangeNoDataColor
+                  : weeklyChangeColor(week, scale, system)),
+        borderRadius: BorderRadius.circular(3),
+        border: isCurrent && hasData
+            ? Border.all(color: primary, width: 2)
+            : null,
+      ),
+    );
+    // A solid outline would vanish into an empty cell, so the current week
+    // without a figure gets a dashed one, and a week not started yet dots.
+    if (isCurrent && !hasData) {
+      cell = CustomPaint(
+        foregroundPainter: DashedOutlinePainter(color: primary, strokeWidth: 2),
+        child: cell,
+      );
+    } else if (notStarted) {
+      cell = CustomPaint(
+        foregroundPainter: const DashedOutlinePainter.dotted(
+          color: weeklyChangeNotStartedColor,
+        ),
+        child: cell,
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.all(2),
       child: AspectRatio(
@@ -238,14 +304,7 @@ class _Cell extends StatelessWidget {
         child: Semantics(
           label: weeklyChangeSummary(week, system: system).join('. '),
           excludeSemantics: true,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: week == null
-                  ? weeklyChangeNoDataColor
-                  : weeklyChangeColor(week!, scale, system),
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
+          child: cell,
         ),
       ),
     );

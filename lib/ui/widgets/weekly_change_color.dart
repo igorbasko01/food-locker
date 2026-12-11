@@ -7,6 +7,9 @@ import 'package:food_locker/features/weight/data/weekly_weight_change.dart';
 /// The heatmap's colour for a week that reported no change.
 const Color weeklyChangeNoDataColor = Color(0xFFEEEEEE);
 
+/// The dotted outline of a week before the first weigh-in.
+const Color weeklyChangeNotStartedColor = Color(0xFFB8C2C0);
+
 /// The magnitude the grid's darkest shade is measured against.
 ///
 /// Mean-to-mean deltas are damped, so fixed kilogram buckets would leave a
@@ -67,17 +70,19 @@ Color weeklyChangeColor(
 ) {
   final level = scale.levelFor(week);
   if (level == null) return weeklyChangeNoDataColor;
-  return (week.isGain(system) ? _gainRamp : _lossRamp)[level - 1];
+  return (week.isGain(system) ? weeklyChangeGainRamp : weeklyChangeLossRamp)[level - 1];
 }
 
-const List<Color> _lossRamp = [
+/// Loss shades, faintest first.
+const List<Color> weeklyChangeLossRamp = [
   Color(0xFFC8E6C9),
   Color(0xFF81C784),
   Color(0xFF43A047),
   Color(0xFF1B5E20),
 ];
 
-const List<Color> _gainRamp = [
+/// Gain shades, faintest first.
+const List<Color> weeklyChangeGainRamp = [
   Color(0xFFFFCDD2),
   Color(0xFFE57373),
   Color(0xFFE53935),

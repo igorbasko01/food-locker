@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -114,56 +115,37 @@ class _BiteCounterState extends State<BiteCounter> with WidgetsBindingObserver {
 
     if (biteManager.isUnavailable) return const _UnavailableNotice();
 
+    final zone = biteManager.pacingZone;
+    final b2 = biteManager.b2;
+    final since = biteManager.sinceLastBite ?? Duration.zero;
+    final pacing = biteManager.isPacing && zone != PacingZone.inTheClear;
+
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          "Today's Bites",
+          'Tap the button for each bite',
           textAlign: TextAlign.center,
-          style: theme.textTheme.titleMedium?.copyWith(
+          style: theme.textTheme.bodyLarge?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 0.5,
           ),
         ),
-        Text(
-          '${biteManager.todayCount}',
-          style: theme.textTheme.displayMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: theme.colorScheme.primary,
-          ),
-        ),
-        // Reserves the line's height even between meals, so the button below
-        // doesn't jump when a meal starts or ends.
-        Semantics(
-          label: biteManager.currentMealBites > 0
-              ? 'Current meal: ${biteManager.currentMealBites} bites'
-              : null,
-          excludeSemantics: true,
-          child: Text(
-            biteManager.currentMealBites > 0
-                ? 'This meal: ${biteManager.currentMealBites}'
-                : '',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         _BiteButton(
-          zone: biteManager.pacingZone,
-          remaining: biteManager.isPacing
-              ? biteManager.b2 - (biteManager.sinceLastBite ?? Duration.zero)
-              : null,
+          zone: zone,
+          count: biteManager.todayCount,
+          // The ring fills while the next bite should wait, and is whole once
+          // it is fine to take.
+          progress: pacing && b2 > Duration.zero
+              ? (since.inMilliseconds / b2.inMilliseconds).clamp(0.0, 1.0)
+              : 1.0,
           onTap: _handleBite,
         ),
-        const SizedBox(height: 12),
-        Text(
-          'Tap for each bite',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+        const SizedBox(height: 14),
+        _MealStatus(
+          bites: biteManager.currentMealBites,
+          zone: zone,
+          remaining: pacing ? b2 - since : null,
         ),
       ],
     );
@@ -207,109 +189,212 @@ class _UnavailableNotice extends StatelessWidget {
   }
 }
 
-/// The large circular tap target and the pacing surface itself: its fill
-/// animates to the current [zone]'s colour (red / amber / green) and, below its
-/// "Bite" action label, it names the current zone — so the feedback lives under
-/// the thumb. [remaining] — the seconds left until the clear point — shows
-/// inside the button while pacing, hidden at `b2`.
+/// The large circular tap target and the pacing surface: its fill takes the
+/// current [zone]'s colour (red / amber / green), and the ring around it fills
+/// as the wait for the next bite runs out. Today's [count] sits inside it, under
+/// the thumb.
 ///
 /// Logging stays feedback, not lockout: the button is tappable in every zone, a
 /// tap always logs immediately, and the colour never green-lights an early bite
-/// (red/amber mean "still costly"). The fixed 'Log a bite' semantics label keeps
-/// the action announced independently of the visual zone label.
+/// (red/amber mean "still costly"). The semantics label starts with a fixed 'Log
+/// a bite', so the action is announced independently of the visual zone.
 class _BiteButton extends StatelessWidget {
   const _BiteButton({
     required this.zone,
-    required this.remaining,
+    required this.count,
+    required this.progress,
     required this.onTap,
   });
 
+  static const double _ringSize = 280;
+  static const double _buttonSize = 232;
+
   final PacingZone zone;
-  final Duration? remaining;
+  final int count;
+
+  /// How much of the ring is filled, 0 to 1.
+  final double progress;
   final Future<void> Function() onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final style = PacingZoneStyle.of(zone);
-    final countdown = remaining;
 
     return Semantics(
+      container: true,
       button: true,
-      label: 'Log a bite',
-      child: AnimatedContainer(
-        // Animate zone-colour changes so they glide instead of snapping.
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-        width: 200,
-        height: 200,
-        decoration: BoxDecoration(
-          color: style.fillColor,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.2),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
+      label: 'Log a bite. $count ${count == 1 ? 'bite' : 'bites'} today',
+      excludeSemantics: true,
+      child: SizedBox.square(
+        dimension: _ringSize,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned.fill(
+              child: TweenAnimationBuilder<double>(
+                // Eased between the manager's ticks so the ring sweeps
+                // rather than steps.
+                tween: Tween(end: progress),
+                duration: const Duration(milliseconds: 300),
+                builder: (context, value, _) => CustomPaint(
+                  painter: _RingPainter(
+                    progress: value,
+                    color: style.fillColor,
+                    track: theme.colorScheme.surfaceContainerHighest,
+                  ),
+                ),
+              ),
+            ),
+            AnimatedContainer(
+              // Animate zone-colour changes so they glide instead of snapping.
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOut,
+              width: _buttonSize,
+              height: _buttonSize,
+              decoration: BoxDecoration(
+                color: style.fillColor,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.22),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onTap,
+                  customBorder: const CircleBorder(),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.restaurant_rounded,
+                        size: 32,
+                        color: style.onFillColor,
+                      ),
+                      Text(
+                        '$count',
+                        style: theme.textTheme.displayLarge?.copyWith(
+                          color: style.onFillColor,
+                          fontWeight: FontWeight.bold,
+                          height: 1.1,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      Text(
+                        'bites today',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: style.onFillColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ],
         ),
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                // Centred so the icon and labels don't shift as the countdown
-                // appears and disappears.
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.restaurant_rounded,
-                      size: 52,
-                      color: style.onFillColor,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Bite',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: style.onFillColor,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      style.label,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: style.onFillColor.withValues(alpha: 0.9),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                if (countdown != null)
-                  Positioned(
-                    bottom: 24,
-                    child: Text(
-                      '${_ceilSeconds(countdown)}s',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: style.onFillColor.withValues(alpha: 0.85),
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-              ],
+      ),
+    );
+  }
+}
+
+/// The pacing ring: a full [track], and an arc of [color] from twelve o'clock
+/// covering [progress] of it.
+class _RingPainter extends CustomPainter {
+  const _RingPainter({
+    required this.progress,
+    required this.color,
+    required this.track,
+  });
+
+  static const double _stroke = 10;
+
+  final double progress;
+  final Color color;
+  final Color track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(_stroke / 2 + 2);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawOval(rect, paint..color = track);
+    if (progress <= 0) return;
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      2 * math.pi * progress,
+      false,
+      paint..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter oldDelegate) =>
+      progress != oldDelegate.progress ||
+      color != oldDelegate.color ||
+      track != oldDelegate.track;
+}
+
+/// One line on the meal under way: "No meal yet", or its bite count and
+/// whether to wait or go ahead.
+class _MealStatus extends StatelessWidget {
+  const _MealStatus({
+    required this.bites,
+    required this.zone,
+    required this.remaining,
+  });
+
+  final int bites;
+  final PacingZone zone;
+
+  /// Time left before the next bite is clear, or null when it already is.
+  final Duration? remaining;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyLarge?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    if (bites == 0) return Text('No meal yet', style: style);
+
+    final left = remaining;
+    final count = '$bites ${bites == 1 ? 'bite' : 'bites'}';
+    final (verdict, spoken, color) = left == null
+        ? ('ready', 'ready', const Color(0xFF1B5E20))
+        : (
+            'wait ${_ceilSeconds(left)}s',
+            'wait ${_ceilSeconds(left)} seconds',
+            zone == PacingZone.tooSoon
+                ? const Color(0xFFB71C1C)
+                : const Color(0xFF7A4F00),
+          );
+
+    return Semantics(
+      container: true,
+      label: 'Current meal: $count, $spoken',
+      excludeSemantics: true,
+      child: Text.rich(
+        TextSpan(
+          text: 'Meal · $count · ',
+          children: [
+            TextSpan(
+              text: verdict,
+              style: TextStyle(color: color, fontWeight: FontWeight.w700),
             ),
-          ),
+          ],
         ),
+        style: style?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
       ),
     );
   }
