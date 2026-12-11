@@ -24,13 +24,6 @@ class WeightAnalytics {
     return entries.reduce(_newer);
   }
 
-  /// The earliest weigh-in, or null when the store holds none.
-  WeightEntry? get firstEntry {
-    final entries = _loggedEntries;
-    if (entries.isEmpty) return null;
-    return entries.reduce(_older);
-  }
-
   /// The weigh-in holding [lowestAllTime]; the later one when the low was hit
   /// more than once, so the date reads as the last time it was reached.
   WeightEntry? get lowestEntry {
@@ -76,8 +69,6 @@ class WeightAnalytics {
   }
 
   static WeightEntry _newer(WeightEntry a, WeightEntry b) => b.date.isAfter(a.date) ? b : a;
-
-  static WeightEntry _older(WeightEntry a, WeightEntry b) => b.date.isBefore(a.date) ? b : a;
 
   static WeightEntry _lower(WeightEntry a, WeightEntry b) {
     if (b.weight < a.weight) return b;

@@ -8,9 +8,9 @@ import 'package:food_locker/ui/widgets/weekly_change_summary.dart';
 /// A year of weekly weight change as a grid of coloured cells.
 ///
 /// Fills row by row, oldest top-left to newest bottom-right, so the last cell
-/// is the week in progress, outlined in the theme's primary colour. Weeks
-/// before [notStartedBefore] are dotted outlines rather than grey, so they read
-/// as "not started yet" rather than "no change". Holding a cell names the week it covers and the
+/// is the week in progress, outlined in the theme's primary colour. With
+/// [showNotStarted], weeks before the first weigh-in are dotted outlines rather
+/// than grey, so they read as "not started yet" rather than "no change". Holding a cell names the week it covers and the
 /// means its colour came from; dragging carries that readout from cell to
 /// cell, and lifting ends it.
 ///
@@ -22,7 +22,7 @@ class WeeklyChangeHeatmap extends StatefulWidget {
     super.key,
     required this.weeks,
     this.system = MeasurementSystem.metric,
-    this.notStartedBefore,
+    this.showNotStarted = false,
   });
 
   static const int rows = 4;
@@ -35,9 +35,10 @@ class WeeklyChangeHeatmap extends StatefulWidget {
   /// The system the readouts state weights in.
   final MeasurementSystem system;
 
-  /// Weeks that end before the week holding this date are drawn as not
-  /// started. Null marks none.
-  final DateTime? notStartedBefore;
+  /// Whether to dot the weeks before the first one holding a weigh-in. When
+  /// the week before the oldest cell already holds one, the log started
+  /// before the grid and nothing is dotted.
+  final bool showNotStarted;
 
   @override
   State<WeeklyChangeHeatmap> createState() => _WeeklyChangeHeatmapState();
@@ -61,8 +62,9 @@ class _WeeklyChangeHeatmapState extends State<WeeklyChangeHeatmap> {
   @override
   Widget build(BuildContext context) {
     final scale = WeeklyChangeScale.forWeeks(widget.weeks);
-    final cutoff = widget.notStartedBefore;
-    final firstWeek = cutoff == null ? null : _weekStart(cutoff);
+    final firstStarted = widget.showNotStarted
+        ? _firstStarted(widget.weeks)
+        : 0;
     final current = widget.weeks.length - 1;
 
     return LayoutBuilder(
@@ -92,7 +94,7 @@ class _WeeklyChangeHeatmapState extends State<WeeklyChangeHeatmap> {
                           week: _weekAt(_index(row, column)),
                           scale: scale,
                           system: widget.system,
-                          notStartedBefore: firstWeek,
+                          notStarted: _index(row, column) < firstStarted,
                           isCurrent: _index(row, column) == current,
                         ),
                       ),
@@ -107,9 +109,13 @@ class _WeeklyChangeHeatmapState extends State<WeeklyChangeHeatmap> {
 
   int _index(int row, int column) => row * WeeklyChangeHeatmap.columns + column;
 
-  /// The Sunday opening [date]'s week, as the weeks in the grid count them.
-  static DateTime _weekStart(DateTime date) =>
-      DateTime(date.year, date.month, date.day - (date.weekday % 7));
+  /// The index of the first week holding a weigh-in: 0 when the log started
+  /// before the grid, and past the end when nothing is logged yet.
+  static int _firstStarted(List<WeeklyWeightChange> weeks) {
+    if (weeks.isEmpty || weeks.first.previousCount > 0) return 0;
+    final first = weeks.indexWhere((week) => week.count > 0);
+    return first < 0 ? weeks.length : first;
+  }
 
   WeeklyWeightChange? _weekAt(int index) =>
       index < widget.weeks.length ? widget.weeks[index] : null;
@@ -240,7 +246,7 @@ class _Cell extends StatelessWidget {
     required this.week,
     required this.scale,
     required this.system,
-    required this.notStartedBefore,
+    required this.notStarted,
     required this.isCurrent,
   });
 
@@ -252,9 +258,9 @@ class _Cell extends StatelessWidget {
 
   final MeasurementSystem system;
 
-  /// The Sunday opening the first week with a weigh-in; earlier weeks are
-  /// drawn as not started. Null marks none.
-  final DateTime? notStartedBefore;
+  /// Whether the week comes before the first weigh-in, drawn as a dotted
+  /// outline.
+  final bool notStarted;
 
   /// Whether this is the week in progress.
   final bool isCurrent;
@@ -263,9 +269,7 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final week = this.week;
-    final start = notStartedBefore;
-    final notStarted =
-        week != null && start != null && week.weekStart.isBefore(start);
+    final notStarted = this.notStarted && week != null;
     final hasData = week?.hasData ?? false;
 
     Widget cell = DecoratedBox(

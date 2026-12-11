@@ -29,10 +29,6 @@ class HomePage extends StatelessWidget {
     final manager = context.watch<WeightManager>();
     final weeklyChanges = manager.weeklyChanges;
     final system = context.select((SettingsManager m) => m.measurementSystem);
-    // With nothing logged yet, every week up to this one is still to come.
-    final started =
-        manager.firstEntry?.date ??
-        DateTime.now().add(const Duration(days: 7));
 
     return Scaffold(
       body: CustomScrollView(
@@ -56,7 +52,7 @@ class HomePage extends StatelessWidget {
                 WeeklyChangeHeatmap(
                   weeks: weeklyChanges,
                   system: system,
-                  notStartedBefore: started,
+                  showNotStarted: true,
                 ),
                 // An empty grid on its own reads as a bug rather than as a
                 // log with nothing in it yet.

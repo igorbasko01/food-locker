@@ -132,20 +132,6 @@ void main() {
     });
   });
 
-  group('firstEntry', () {
-    test('is null with nothing logged', () {
-      expect(analytics.firstEntry, isNull);
-    });
-
-    test('is the earliest weigh-in, whatever order they were logged in', () async {
-      await log(DateTime(2024, 1, 15), 72.0);
-      await log(DateTime(2024, 1, 3), 75.0);
-      await log(DateTime(2024, 1, 9), 74.0);
-
-      expect(analytics.firstEntry?.date, DateTime(2024, 1, 3));
-    });
-  });
-
   group('highest and changeFromHighest', () {
     test('are null with nothing logged', () {
       expect(analytics.highestEntry, isNull);
