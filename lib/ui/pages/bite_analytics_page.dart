@@ -30,13 +30,19 @@ class BiteAnalyticsPage extends StatefulWidget {
 class _BiteAnalyticsPageState extends State<BiteAnalyticsPage> {
   late final BiteAnalyticsController _controller;
 
+  /// Set once the first load lands. Later reloads keep the current figures on
+  /// screen until the new ones replace them, rather than flashing the spinner
+  /// each time the tab is opened.
+  bool _loadedOnce = false;
+
   @override
   void initState() {
     super.initState();
     _controller = BiteAnalyticsController(
       context.read<BiteRepository>(),
       context.read<WeightRepository>(),
-    )..load();
+    );
+    _controller.load().whenComplete(() => _loadedOnce = true);
   }
 
   @override
@@ -57,7 +63,7 @@ class _BiteAnalyticsPageState extends State<BiteAnalyticsPage> {
       body: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) {
-          if (_controller.isLoading) {
+          if (_controller.isLoading && !_loadedOnce) {
             return const Center(child: CircularProgressIndicator());
           }
           if (!_controller.hasAnyBites) {
