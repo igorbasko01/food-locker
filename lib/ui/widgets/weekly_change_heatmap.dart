@@ -10,9 +10,10 @@ import 'package:food_locker/ui/widgets/weekly_change_summary.dart';
 /// Fills row by row, oldest top-left to newest bottom-right, so the last cell
 /// is the week in progress, outlined in the theme's primary colour. With
 /// [showNotStarted], weeks before the first weigh-in are dotted outlines rather
-/// than grey, so they read as "not started yet" rather than "no change". Holding a cell names the week it covers and the
-/// means its colour came from; dragging carries that readout from cell to
-/// cell, and lifting ends it.
+/// than grey, so they read as "not started yet" rather than "no change".
+///
+/// Holding a cell names the week it covers and the means its colour came from;
+/// dragging carries that readout from cell to cell, and lifting ends it.
 ///
 /// Shade is relative to the grid: the whole list sets the scale the cells are
 /// drawn against, so the same week can read darker in a quiet year than in a
