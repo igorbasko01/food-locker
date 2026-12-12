@@ -1,176 +1,328 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:food_locker/core/date_range.dart';
 import 'package:food_locker/core/units.dart';
 import 'package:food_locker/features/settings/data/settings_manager.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import 'package:food_locker/features/weight/data/weight_manager.dart';
 import 'package:food_locker/ui/widgets/add_weight_dialog.dart';
-import 'package:food_locker/ui/widgets/app_version_label.dart';
-import 'package:food_locker/ui/widgets/history_range_selector.dart';
+import 'package:food_locker/ui/widgets/bite_counter.dart';
+import 'package:food_locker/ui/widgets/weekly_change_color.dart';
 import 'package:food_locker/ui/widgets/weekly_change_heatmap.dart';
-import 'package:food_locker/ui/widgets/weight_history_tile.dart';
+import 'package:food_locker/ui/widgets/weekly_change_legend.dart';
 import 'package:provider/provider.dart';
 
+/// The day's actions on one screen: the weekly heatmap under a header holding
+/// today's weigh-in, and the bite counter.
+///
+/// The counter fills whatever height is left, so on a typical phone nothing
+/// scrolls and a scroll gesture can't land on the bite button by accident;
+/// shorter screens fall back to scrolling.
 class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.isActive = true});
+
+  /// Whether Home is the visible tab, passed on to the [BiteCounter] for its
+  /// wake-lock.
+  final bool isActive;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final weightManager = context.watch<WeightManager>();
-    final system = context.watch<SettingsManager>().measurementSystem;
-    final history = weightManager.history;
-    final range = weightManager.historyRange;
-    final weeklyChanges = weightManager.weeklyChanges;
+    final manager = context.watch<WeightManager>();
+    final weeklyChanges = manager.weeklyChanges;
+    final system = context.select((SettingsManager m) => m.measurementSystem);
 
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16.0, 24.0, 16.0, 16.0),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.monitor_weight_rounded,
-                    size: 80,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 16),
-                  Text('Weight Locker', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Track your progress.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  WeeklyChangeHeatmap(weeks: weeklyChanges, system: system),
-                  // An all-grey grid on its own reads as a bug rather than as
-                  // a log with nothing in it yet.
-                  if (!weeklyChanges.any((week) => week.hasData))
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8.0),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 0.0),
+            sliver: SliverList.list(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
                       child: Text(
-                        'Weigh in regularly to fill this grid — a square needs '
-                        'a weigh-in in its own week and in the one before it.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                        'Weekly change',
+                        style: theme.textTheme.titleSmall,
                       ),
                     ),
-                ],
-              ),
+                    TodayWeightButton(thisWeek: weeklyChanges.last.delta),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                WeeklyChangeHeatmap(
+                  weeks: weeklyChanges,
+                  system: system,
+                  showNotStarted: true,
+                ),
+                // An empty grid on its own reads as a bug rather than as a
+                // log with nothing in it yet.
+                if (!weeklyChanges.any((week) => week.hasData))
+                  const _FillsInHint(),
+                const SizedBox(height: 8),
+                const WeeklyChangeLegend(),
+              ],
             ),
           ),
-          SliverToBoxAdapter(
+          SliverFillRemaining(
+            hasScrollBody: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 8.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Latest ${range.span} of Weight',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: () =>
-                        _showAddWeightDialog(context, weightManager, system),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Log Weight'),
-                  ),
-                ],
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 16.0),
+              child: Center(child: BiteCounter(isActive: isActive)),
             ),
-          ),
-          _buildHistorySection(
-            history,
-            range: range,
-            storeIsEmpty: !weightManager.hasAnyWeights,
-            system: system,
-          ),
-          const SliverToBoxAdapter(
-            child: AppVersionLabel(),
           ),
         ],
       ),
     );
   }
+}
 
-  void _showAddWeightDialog(
-    BuildContext context,
-    WeightManager manager,
-    MeasurementSystem system,
-  ) async {
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (context) => AddWeightDialog(
-        initialDate: DateTime.now(),
-        system: system,
-      ),
+/// Points from under the grid up at the current week's cell, where the first
+/// colour will appear.
+class _FillsInHint extends StatelessWidget {
+  const _FillsInHint();
+
+  static const double _arrow = 16;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.primary;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cell = constraints.maxWidth / WeeklyChangeHeatmap.columns;
+        return Padding(
+          padding: EdgeInsets.only(top: 6, right: cell / 2 - _arrow / 2),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            spacing: 6,
+            children: [
+              Flexible(
+                child: Text(
+                  'The grid fills in as you log your weight',
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.labelLarge?.copyWith(color: color),
+                ),
+              ),
+              Icon(Icons.arrow_upward_rounded, size: _arrow, color: color),
+            ],
+          ),
+        );
+      },
     );
-
-    if (result != null) {
-      manager.addWeight(result['date'] as DateTime, result['weight'] as Weight);
-    }
   }
+}
 
-  Widget _buildHistorySection(
-    List<WeightEntry> history, {
-    required DateRange range,
-    required bool storeIsEmpty,
-    required MeasurementSystem system,
-  }) {
-    if (history.isEmpty) {
-      return SliverToBoxAdapter(
+/// Logs today's weight, or edits it once logged, and carries this week's
+/// change so the figure sits beside the grid it summarises. The weight itself
+/// is never shown here.
+class TodayWeightButton extends StatelessWidget {
+  const TodayWeightButton({super.key, this.thisWeek});
+
+  /// The current week's change, the last cell of the heatmap; null until it
+  /// and the week before both hold a weigh-in.
+  final WeightChange? thisWeek;
+
+  static const double _height = 40;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final manager = context.watch<WeightManager>();
+    final system = context.select((SettingsManager m) => m.measurementSystem);
+    final today = manager.getWeightForDate(DateTime.now());
+    final change = thisWeek;
+    void onPressed() =>
+        showWeightDialog(context, manager, system, entry: today);
+
+    final tonal = theme.colorScheme.secondaryContainer;
+    final onTonal = theme.colorScheme.onSecondaryContainer;
+    final figure = change == null
+        ? null
+        : _ChangeFigure(change: change, system: system, neutral: onTonal);
+
+    if (today != null) {
+      return _Pill(
+        label: [
+          "Today's weight logged",
+          if (change != null) 'This week ${_spoken(change, system)}',
+          'Edit',
+        ].join('. '),
+        color: tonal,
+        onPressed: onPressed,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 40.0, horizontal: 16.0),
-          child: Center(
-            child: Text(
-              storeIsEmpty
-                  ? 'No weight entries yet.\nTap "Log Weight" above to get started!'
-                  : 'No weight entries in the last ${range.span.toLowerCase()}.\n'
-                        'Tap "Log Weight" above to add one.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.grey, height: 1.5),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: IconTheme.merge(
+            data: IconThemeData(color: onTonal, size: 18),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: onTonal),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: figure == null
+                    ? const [
+                        Icon(Icons.check_circle_outline_rounded),
+                        Text('Weighed · Edit'),
+                      ]
+                    : [
+                        figure,
+                        SizedBox(
+                          height: 18,
+                          child: VerticalDivider(
+                            width: 1,
+                            color: onTonal.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        const Icon(Icons.edit_outlined, size: 16),
+                        const Text('Edit'),
+                      ],
+              ),
             ),
           ),
         ),
       );
     }
 
-    return SliverList(
-      delegate: SliverChildBuilderDelegate(
-        (context, index) {
-          final item = history[index];
-          // Compute difference with previous day (which is at index + 1 in sorted descending list)
-          WeightChange? diff;
-          if (index + 1 < history.length) {
-            diff = item.weight.diff(history[index + 1].weight);
-          }
+    if (figure == null) {
+      return FilledButton.icon(
+        style: FilledButton.styleFrom(
+          // Desktop density would shrink it on web, out of line with the
+          // other states' pill.
+          visualDensity: VisualDensity.standard,
+          minimumSize: const Size(0, _height),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+        ),
+        onPressed: onPressed,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Log weight'),
+      );
+    }
 
-          return WeightHistoryTile(
-            item: item,
-            diff: diff,
-            system: system,
-          );
-        },
-        childCount: history.length,
+    // Weighed earlier this week but not today: the week's figure so far, and
+    // the action still to take.
+    final onPrimary = theme.colorScheme.onPrimary;
+    return _Pill(
+      label: 'Log weight. This week so far ${_spoken(change!, system)}',
+      color: tonal,
+      onPressed: onPressed,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        // Full height, so the pill's rounded end clips the Log segment.
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 14, right: 10),
+            child: figure,
+          ),
+          ColoredBox(
+            color: theme.colorScheme.primary,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 10, right: 14),
+              child: Row(
+                spacing: 4,
+                children: [
+                  Icon(Icons.add_rounded, size: 18, color: onPrimary),
+                  Text('Log', style: TextStyle(color: onPrimary)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// "down 0.43 kg", "up 0.43 kg", or "no change".
+  static String _spoken(WeightChange change, MeasurementSystem system) {
+    final value = change.value(system);
+    if (value == 0) return 'no change';
+    return '${value < 0 ? 'down' : 'up'} ${_magnitude(change, system)}';
+  }
+
+  static String _magnitude(WeightChange change, MeasurementSystem system) =>
+      change.stringify(system).replaceFirst(RegExp(r'^[+-]'), '');
+}
+
+/// A stadium-shaped button announced as one [label], whatever it draws.
+class _Pill extends StatelessWidget {
+  const _Pill({
+    required this.label,
+    required this.color,
+    required this.onPressed,
+    required this.child,
+  });
+
+  final String label;
+  final Color color;
+  final VoidCallback onPressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      // Its own node, so the label doesn't merge with the title beside it.
+      container: true,
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: color,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: DefaultTextStyle.merge(
+            style: Theme.of(context).textTheme.labelLarge,
+            child: SizedBox(
+              height: TodayWeightButton._height,
+              child: child,
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
+/// The week's change as an arrow and a magnitude, green for a loss and red for
+/// a gain like the heatmap's cells.
+class _ChangeFigure extends StatelessWidget {
+  const _ChangeFigure({
+    required this.change,
+    required this.system,
+    required this.neutral,
+  });
+
+  final WeightChange change;
+  final MeasurementSystem system;
+
+  /// The colour of a change that rounds to zero.
+  final Color neutral;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = change.value(system);
+    final color = value < 0
+        ? weeklyChangeLossRamp.last
+        : (value > 0 ? weeklyChangeGainRamp.last : neutral);
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 2,
+      children: [
+        if (value != 0)
+          Icon(
+            value < 0
+                ? Icons.arrow_downward_rounded
+                : Icons.arrow_upward_rounded,
+            size: 16,
+            color: color,
+          ),
+        Text(
+          TodayWeightButton._magnitude(change, system),
+          style: TextStyle(color: color, fontWeight: FontWeight.w700),
+        ),
+      ],
+    );
+  }
+}

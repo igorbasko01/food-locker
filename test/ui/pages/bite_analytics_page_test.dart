@@ -75,7 +75,11 @@ void main() {
     );
   }
 
-  Future<void> pumpPage(WidgetTester tester) async {
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    bool isActive = true,
+    bool settle = true,
+  }) async {
     // Pin the locale so the 30-day-max tile's date renders deterministically
     // (`shortDateWithWeekday` formats against the platform locale).
     tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
@@ -90,11 +94,29 @@ void main() {
           ),
           Provider<WeightRepository>.value(value: weightRepo),
         ],
-        child: MaterialApp(theme: appTheme, home: const BiteAnalyticsPage()),
+        child: MaterialApp(
+          theme: appTheme,
+          home: BiteAnalyticsPage(isActive: isActive),
+        ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
+
+  testWidgets('reopening the tab keeps the figures up while it reloads', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    await logBites(DateTime(now.year, now.month, now.day), 50);
+    await pumpPage(tester);
+    await pumpPage(tester, isActive: false);
+
+    await pumpPage(tester, settle: false);
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('30-day average'), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('tiles read the averages and max from the seeded fixture', (
     tester,

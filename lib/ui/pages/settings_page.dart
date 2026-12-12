@@ -8,6 +8,7 @@ import 'package:food_locker/features/settings/data/settings_repository.dart';
 import 'package:food_locker/features/settings/data/storage_persistence.dart';
 import 'package:food_locker/features/weight/data/weight_manager.dart';
 import 'package:food_locker/features/weight/data/weight_repository.dart';
+import 'package:food_locker/ui/widgets/app_version_label.dart';
 import 'package:food_locker/ui/widgets/height_dialog.dart';
 import 'package:provider/provider.dart';
 
@@ -124,6 +125,7 @@ class _SettingsPageState extends State<SettingsPage> {
               onTap: _clearAllData,
             ),
           ),
+          const AppVersionLabel(),
         ],
       ),
     );

@@ -30,7 +30,7 @@ Flutter is available in Claude Code cloud sessions: the cloud environment instal
 
 ## Architecture
 
-Code is organized as `lib/features/<feature>/data` (domain + persistence) and `lib/ui` (`pages/`, `widgets/`, shell, theme). The dependency wiring lives in `lib/main.dart`: Hive is initialized and the `weights` box opened, the Drift `BiteDatabase` is opened, and both features' repositories/managers, plus the `BraceletManager`, are provided through a `MultiProvider` before `runApp`. `AppShell` is a four-tab `BottomNavigationBar` (Home / Weight / Bite / Settings) over an `IndexedStack`.
+Code is organized as `lib/features/<feature>/data` (domain + persistence) and `lib/ui` (`pages/`, `widgets/`, shell, theme). The dependency wiring lives in `lib/main.dart`: Hive is initialized and the `weights` box opened, the Drift `BiteDatabase` is opened, and both features' repositories/managers, plus the `BraceletManager`, are provided through a `MultiProvider` before `runApp`. `AppShell` is a four-tab `BottomNavigationBar` (Home / Weight / Bite / Settings) over an `IndexedStack`. Home is the daily-actions screen: a "Weekly change" header whose `TodayWeightButton` logs today's weight or edits it once logged and carries the current week's change (never the weight itself), the 52-week heatmap (weeks before the first weigh-in drawn as dotted "not started" cells, the current week outlined) with its legend, and the bite counter (`BiteCounter`: today's count inside the button, a pacing ring around it, a one-line meal status under it, and the meal wake-lock). The Bite tab is the `BiteAnalyticsPage`, which reloads each time it is shown.
 
 Key layering for the weight feature:
 
@@ -49,7 +49,7 @@ The bite feature mirrors this shape (interface + manager) on Drift instead of Hi
 
 - **`BiteDatabase`** (`bite_database.dart`) — two tables: `bites` (append-only `at_ms` epoch-millis log; only the raw timestamp is stored) and `pacing_config` (versioned `b1_s`/`b2_s` thresholds, a slowly-changing dimension seeded with a default on first run).
 - **`BiteRepository`** — persistence interface; `DriftBiteRepository` is the production impl, injected as a `Provider<BiteRepository>`.
-- **`BiteManager extends ChangeNotifier`** — UI state for the Bite tab: owns today's count and drives the pacing ticker/zone in memory. Counts, inter-bite deltas, and pacing zones (`PacingZone`) are all **derived at read time** from the stored timestamps, never persisted.
+- **`BiteManager extends ChangeNotifier`** — UI state for the bite counter on Home: owns today's count and drives the pacing ticker/zone in memory. Counts, inter-bite deltas, and pacing zones (`PacingZone`) are all **derived at read time** from the stored timestamps, never persisted.
 
 ### Bracelet (Android only)
 
@@ -82,7 +82,7 @@ Weights are **kilograms everywhere** and heights **centimetres everywhere** — 
 
 Tests mirror `lib/` under `test/`. Tests run against the production repositories over in-memory storage, through the helpers in `test/helpers/test_repositories.dart`: `openTestWeightRepository()` (a `PersistentWeightRepository` on an in-memory Hive box) and `createTestSettingsRepository(...)` (a `PreferencesSettingsRepository` on mocked `shared_preferences`); for bite tests use `BiteDatabase.forTesting(NativeDatabase.memory())` or a fake `BiteRepository`. `test/features/weight/hive_ce_migration_test.dart` guards persistence/migration behavior — treat it as a compatibility contract when touching models or `typeId`s.
 
-The Playwright suite in `e2e/tests/` drives the built web app in headless Chromium through Flutter's semantics tree and finds widgets by accessible name: the bottom-nav buttons (matched as `^Weight\s+Tab \d of 4`), "Log a bite", "Today's Bites" and the count after it, the Weight tab's add button as the last unlabelled button, and stat tiles by their `<label>: <value>` node (e.g. `Max lost: --`). A PR that changes UI labels, tabs or those widgets must run it locally and update `e2e/tests/` in the same PR. Flutter-web workarounds (enabling semantics, typing with `page.keyboard.type`, the wake-lock stub) are documented in `e2e/README.md`; the wake-lock stub in `e2e/tests/helpers.js` exists because of issue #180 and should be removed when #180 is fixed.
+The Playwright suite in `e2e/tests/` drives the built web app in headless Chromium through Flutter's semantics tree and finds widgets by accessible name: the bottom-nav buttons (matched as `^Weight\s+Tab \d of 4`), "Log a bite" (whose label also carries today's count, `Log a bite. 3 bites today`), Home's "Tap the button for each bite" hint, the weight button's "Today's weight logged" label, the Weight tab's add button as the last unlabelled button, and stat tiles by their `<label>: <value>` node (e.g. `Max lost: --`). A PR that changes UI labels, tabs or those widgets must run it locally and update `e2e/tests/` in the same PR. Flutter-web workarounds (enabling semantics, typing with `page.keyboard.type`, the wake-lock stub) are documented in `e2e/README.md`; the wake-lock stub in `e2e/tests/helpers.js` exists because of issue #180 and should be removed when #180 is fixed.
 
 ## Commit Messages & Releases
 

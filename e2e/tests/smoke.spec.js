@@ -13,9 +13,9 @@ test('web app smoke: navigation, weight, bites, persistence, offline', async ({ 
   await test.step('navigate between tabs', async () => {
     const tabs = [
       ['Weight', /Current weight|No weigh|Set height/],
-      ['Bite', /Today's Bites/],
+      ['Bite', /Bite Analytics/],
       ['Settings', /Export|Backup|Clear All Data/i],
-      ['Home', /Weight Locker/],
+      ['Home', /Tap the button for each bite/],
     ];
     for (const [label, marker] of tabs) {
       await tab(page, label).click();
@@ -26,12 +26,14 @@ test('web app smoke: navigation, weight, bites, persistence, offline', async ({ 
   await test.step('add weight 77.7', async () => {
     await addWeight(page, '77.7');
     await expect(page.getByText(/77\.7/).first()).toBeVisible();
+    await tab(page, 'Home').click();
+    await expect(page.getByRole('button', { name: /Today's weight logged/ })).toBeVisible();
   });
 
   let bitesAfterTap;
-  await test.step('bite counter increments', async () => {
-    await tab(page, 'Bite').click();
-    await expect(page.getByText("Today's Bites")).toBeVisible();
+  await test.step('bite counter on Home increments', async () => {
+    await tab(page, 'Home').click();
+    await expect(page.getByText('Tap the button for each bite')).toBeVisible();
     const before = await biteCount(page);
     expect(before).not.toBeNaN();
     await page.getByRole('button', { name: /Log a bite/ }).click();
@@ -44,8 +46,8 @@ test('web app smoke: navigation, weight, bites, persistence, offline', async ({ 
     await enableSemantics(page);
     await tab(page, 'Weight').click();
     await expect(page.getByText(/77\.7/).first()).toBeVisible();
-    await tab(page, 'Bite').click();
-    await expect(page.getByText("Today's Bites")).toBeVisible();
+    await tab(page, 'Home').click();
+    await expect(page.getByText('Tap the button for each bite')).toBeVisible();
     await expect.poll(() => biteCount(page)).toBe(bitesAfterTap);
   });
 

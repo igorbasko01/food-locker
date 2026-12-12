@@ -27,7 +27,7 @@ class WeightPage extends StatelessWidget {
         return Scaffold(
           floatingActionButton: FloatingActionButton(
             onPressed: () =>
-                _showAddWeightDialog(context, weightManager, system),
+                showWeightDialog(context, weightManager, system),
             child: const Icon(Icons.add),
           ),
           body: CustomScrollView(
@@ -148,11 +148,11 @@ class WeightPage extends StatelessWidget {
                             ),
                           ],
                         ),
-                        onTap: () => _showAddWeightDialog(
+                        onTap: () => showWeightDialog(
                           context,
                           weightManager,
                           system,
-                          weight: item,
+                          entry: item,
                         ),
                       );
                     },
@@ -167,38 +167,6 @@ class WeightPage extends StatelessWidget {
         );
       },
     );
-  }
-
-  void _showAddWeightDialog(
-    BuildContext context,
-    WeightManager manager,
-    MeasurementSystem system, {
-    WeightEntry? weight,
-  }) async {
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (context) => AddWeightDialog(
-        initialDate: weight?.date ?? DateTime.now(),
-        initialWeight: weight?.weight,
-        system: system,
-      ),
-    );
-
-    if (result != null) {
-      if (result['delete'] == true && weight != null) {
-        manager.deleteWeight(weight.date);
-        return;
-      }
-
-      final date = result['date'] as DateTime;
-      final typed = result['weight'] as Weight;
-
-      if (weight != null) {
-        manager.updateWeight(weight.date, date, typed);
-      } else {
-        manager.addWeight(date, typed);
-      }
-    }
   }
 
   Widget _buildMaxLostTile(
