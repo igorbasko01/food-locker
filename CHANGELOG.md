@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.0](https://github.com/igorbasko01/food-locker/compare/v1.28.1...v1.29.0) (2026-12-12)
+
+
+### Features
+
+* redesign Home as the daily-actions screen ([#188](https://github.com/igorbasko01/food-locker/issues/188)) ([814dc4d](https://github.com/igorbasko01/food-locker/commit/814dc4d94707902bed7172f5bb9f4bad3ca245a8))
+
 ## [1.28.1](https://github.com/igorbasko01/food-locker/compare/v1.28.0...v1.28.1) (2026-12-06)
 
 
