@@ -207,6 +207,8 @@ class TodayWeightButton extends StatelessWidget {
       onPressed: onPressed,
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        // Full height, so the pill's rounded end clips the Log segment.
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 14, right: 10),
