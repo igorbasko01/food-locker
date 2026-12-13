@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:food_locker/core/app_updates.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_manager.dart';
+import 'package:food_locker/features/settings/data/settings_manager.dart';
 import 'package:food_locker/ui/pages/bite_analytics_page.dart';
 import 'package:food_locker/ui/pages/bracelet_page.dart';
 import 'package:food_locker/ui/pages/home_page.dart';
 import 'package:food_locker/ui/pages/settings_page.dart';
 import 'package:food_locker/ui/pages/weight_page.dart';
+import 'package:food_locker/ui/widgets/home_tutorial.dart';
 import 'package:provider/provider.dart';
 
 /// The shell's four tabs, in bottom-navigation order. Names the single source
@@ -27,6 +29,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _currentIndex = 0;
   late final AppUpdates _appUpdates = widget.appUpdates ?? createAppUpdates();
+  final HomeTutorialTargets _tutorialTargets = HomeTutorialTargets();
 
   @override
   void initState() {
@@ -63,6 +66,22 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    final showTutorial = context.select((SettingsManager m) => m.showTutorial);
+    // Only shown on a first launch, which always opens on Home.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _buildScaffold(),
+        if (showTutorial)
+          HomeTutorial(
+            targets: _tutorialTargets,
+            onClose: context.read<SettingsManager>().markTutorialSeen,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildScaffold() {
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_currentIndex]),
@@ -75,7 +94,10 @@ class _AppShellState extends State<AppShell> {
         children: [
           // Home's bite counter keeps the screen awake while logging; tell it
           // whether it is visible so it can release the wake-lock when hidden.
-          HomePage(isActive: _currentIndex == AppTab.home.index),
+          HomePage(
+            isActive: _currentIndex == AppTab.home.index,
+            tutorialTargets: _tutorialTargets,
+          ),
           const WeightPage(),
           BiteAnalyticsPage(isActive: _currentIndex == AppTab.bite.index),
           const SettingsPage(),

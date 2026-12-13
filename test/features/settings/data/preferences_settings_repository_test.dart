@@ -66,4 +66,14 @@ void main() {
 
     expect(repository.storagePersistenceGranted, isFalse);
   });
+
+  test('the tutorial reads as unseen until marked seen', () async {
+    final repository = await repositoryWith({});
+
+    expect(repository.tutorialSeen, isFalse);
+
+    await repository.setTutorialSeen();
+
+    expect(repository.tutorialSeen, isTrue);
+  });
 }

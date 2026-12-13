@@ -9,6 +9,7 @@ class PreferencesSettingsRepository implements SettingsRepository {
   static const String measurementSystemKey = 'measurement_system';
   static const String storagePersistenceGrantedKey =
       'storage_persistence_granted';
+  static const String tutorialSeenKey = 'tutorial_seen';
 
   final SharedPreferences _preferences;
 
@@ -49,5 +50,13 @@ class PreferencesSettingsRepository implements SettingsRepository {
   @override
   Future<void> setStoragePersistenceGranted(bool granted) async {
     await _preferences.setBool(storagePersistenceGrantedKey, granted);
+  }
+
+  @override
+  bool get tutorialSeen => _preferences.getBool(tutorialSeenKey) ?? false;
+
+  @override
+  Future<void> setTutorialSeen() async {
+    await _preferences.setBool(tutorialSeenKey, true);
   }
 }

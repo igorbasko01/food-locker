@@ -1,8 +1,9 @@
 const { test, expect } = require('@playwright/test');
-const { stubWakeLock, collectErrors, enableSemantics, tab, biteCount, addWeight } = require('./helpers');
+const { stubWakeLock, skipTutorial, collectErrors, enableSemantics, tab, biteCount, addWeight } = require('./helpers');
 
 test('web app smoke: navigation, weight, bites, persistence, offline', async ({ context, page }) => {
   await stubWakeLock(context);
+  await skipTutorial(context);
   const errors = collectErrors(page);
 
   await test.step('app loads with semantics', async () => {

@@ -23,4 +23,9 @@ abstract class SettingsRepository {
   bool? get storagePersistenceGranted;
 
   Future<void> setStoragePersistenceGranted(bool granted);
+
+  /// Whether the Home tutorial was finished or skipped. False until then.
+  bool get tutorialSeen;
+
+  Future<void> setTutorialSeen();
 }

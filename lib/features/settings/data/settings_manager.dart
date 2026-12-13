@@ -57,6 +57,23 @@ class SettingsManager extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether Home should open with the first-run tutorial.
+  bool get showTutorial => !_repository.tutorialSeen;
+
+  /// Marks the tutorial seen for someone who used the app before it existed,
+  /// so only a fresh install sees it.
+  Future<void> initializeTutorial({required bool hasExistingData}) async {
+    if (hasExistingData && !_repository.tutorialSeen) {
+      await _repository.setTutorialSeen();
+    }
+  }
+
+  /// Closes the tutorial for good, whether it was skipped or finished.
+  Future<void> markTutorialSeen() async {
+    await _repository.setTutorialSeen();
+    notifyListeners();
+  }
+
   /// For callers that wrote through the repository without going through this
   /// manager — a backup restore or a clear.
   Future<void> refresh() async {

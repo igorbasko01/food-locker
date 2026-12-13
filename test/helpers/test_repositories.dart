@@ -32,17 +32,20 @@ Future<PersistentWeightRepository> openTestWeightRepository() async =>
     PersistentWeightRepository(await openTestWeightBox());
 
 /// The production settings repository over mocked `shared_preferences`,
-/// starting from the given values.
+/// starting from the given values. The tutorial counts as seen unless
+/// [tutorialSeen] says otherwise, so only tests about it meet it.
 Future<PreferencesSettingsRepository> createTestSettingsRepository({
   double? heightCm,
   MeasurementSystem measurementSystem = MeasurementSystem.metric,
   bool? storagePersistenceGranted,
+  bool tutorialSeen = true,
 }) async {
   SharedPreferences.setMockInitialValues({
     PreferencesSettingsRepository.measurementSystemKey: measurementSystem.name,
     PreferencesSettingsRepository.heightKey: ?heightCm,
     PreferencesSettingsRepository.storagePersistenceGrantedKey:
         ?storagePersistenceGranted,
+    if (tutorialSeen) PreferencesSettingsRepository.tutorialSeenKey: true,
   });
   return PreferencesSettingsRepository(await SharedPreferences.getInstance());
 }

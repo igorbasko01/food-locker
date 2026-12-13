@@ -1,9 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_locker/core/units.dart';
+import 'package:food_locker/features/settings/data/preferences_settings_repository.dart';
 import 'package:food_locker/features/settings/data/settings_manager.dart';
 import 'package:food_locker/features/settings/data/storage_persistence.dart';
 import 'package:food_locker/features/settings/data/storage_persistence_io.dart'
     show NativeStoragePersistence;
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/test_repositories.dart';
 
@@ -170,6 +173,64 @@ void main() {
         await createStoragePersistence().request(),
         StoragePersistenceState.notApplicable,
       );
+    });
+  });
+
+  group('tutorial', () {
+    Future<SettingsManager> freshInstall() async => SettingsManager(
+      await createTestSettingsRepository(tutorialSeen: false),
+    );
+
+    /// A new manager over the same stored preferences, as after an app restart.
+    Future<SettingsManager> restart() async => SettingsManager(
+      PreferencesSettingsRepository(await SharedPreferences.getInstance()),
+    );
+
+    test('shows on a fresh install', () async {
+      final manager = await freshInstall();
+      await manager.initializeTutorial(hasExistingData: false);
+
+      expect(manager.showTutorial, isTrue);
+    });
+
+    test('shows again after a restart that never closed it', () async {
+      final manager = await freshInstall();
+      await manager.initializeTutorial(hasExistingData: false);
+
+      final restarted = await restart();
+      await restarted.initializeTutorial(hasExistingData: false);
+
+      expect(restarted.showTutorial, isTrue);
+    });
+
+    test('is hidden once closed, and the close is announced', () async {
+      final manager = await freshInstall();
+      var notifications = 0;
+      manager.addListener(() => notifications++);
+
+      await manager.markTutorialSeen();
+
+      expect(manager.showTutorial, isFalse);
+      expect(notifications, 1);
+    });
+
+    test('stays hidden after a restart once closed', () async {
+      final manager = await freshInstall();
+      await manager.markTutorialSeen();
+
+      final restarted = await restart();
+      await restarted.initializeTutorial(hasExistingData: false);
+
+      expect(restarted.showTutorial, isFalse);
+    });
+
+    test('is never shown to someone who already has data', () async {
+      final manager = await freshInstall();
+
+      await manager.initializeTutorial(hasExistingData: true);
+
+      expect(manager.showTutorial, isFalse);
+      expect((await restart()).showTutorial, isFalse);
     });
   });
 }

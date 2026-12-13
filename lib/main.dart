@@ -45,6 +45,12 @@ void main() async {
   final settingsRepository =
       PreferencesSettingsRepository(await SharedPreferences.getInstance());
   final settingsManager = SettingsManager(settingsRepository);
+  await settingsManager.initializeTutorial(
+    hasExistingData:
+        weightManager.hasAnyWeights ||
+        settingsRepository.heightCm != null ||
+        await _hasAnyBites(biteRepository),
+  );
   // Not awaited: some browsers answer only once the user responds to a prompt.
   unawaited(settingsManager.initializeStoragePersistence());
 
@@ -63,6 +69,15 @@ void main() async {
       child: const MainApp(),
     ),
   );
+}
+
+/// False when the bite store can't be read, which the counter reports itself.
+Future<bool> _hasAnyBites(BiteRepository repository) async {
+  try {
+    return await repository.lastBite() != null;
+  } catch (_) {
+    return false;
+  }
 }
 
 /// Set by the Build Test APK workflow with `--dart-define=TEST_BUILD=true`.
