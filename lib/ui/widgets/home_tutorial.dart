@@ -34,8 +34,8 @@ const List<_Step> _steps = [
   ),
   _Step(
     'Watch your week',
-    'Each square is one week: green when you lost weight, red when you '
-        'gained.',
+    "Each square compares a week's average weight with the week before. "
+        'Green means it went down, red means it went up.',
     round: false,
   ),
 ];
