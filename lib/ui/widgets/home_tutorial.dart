@@ -42,7 +42,7 @@ const List<_Step> _steps = [
 
 /// A first-run walkthrough of Home: one card per [_steps] entry, each pointing
 /// at its widget through a spotlight cut out of a scrim. Cards change with
-/// Next or a horizontal swipe; Skip and Done both call [onClose].
+/// Next, Back or a horizontal swipe; Skip and Done both call [onClose].
 ///
 /// Laid over the whole shell, so nothing underneath takes a tap meanwhile.
 class HomeTutorial extends StatefulWidget {
@@ -97,6 +97,11 @@ class _HomeTutorialState extends State<HomeTutorial> {
     }
     return true;
   }
+
+  void _previous() => _controller.previousPage(
+    duration: const Duration(milliseconds: 300),
+    curve: Curves.easeOutCubic,
+  );
 
   void _next() => _controller.nextPage(
     duration: const Duration(milliseconds: 300),
@@ -175,6 +180,7 @@ class _HomeTutorialState extends State<HomeTutorial> {
         final card = _TutorialCard(
           index: index,
           onNext: _next,
+          onBack: _previous,
           onClose: widget.onClose,
         );
         if (target == null) {
@@ -222,11 +228,13 @@ class _TutorialCard extends StatelessWidget {
   const _TutorialCard({
     required this.index,
     required this.onNext,
+    required this.onBack,
     required this.onClose,
   });
 
   final int index;
   final VoidCallback onNext;
+  final VoidCallback onBack;
   final VoidCallback onClose;
 
   @override
@@ -234,19 +242,23 @@ class _TutorialCard extends StatelessWidget {
     final theme = Theme.of(context);
     final step = _steps[index];
     final isLast = index == _steps.length - 1;
+    final secondary = TextButton.styleFrom(
+      foregroundColor: theme.colorScheme.onSurfaceVariant,
+      visualDensity: VisualDensity.compact,
+    );
 
     return Material(
       color: theme.colorScheme.surface,
       elevation: 8,
       borderRadius: BorderRadius.circular(20),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 12, 10),
+        padding: const EdgeInsets.fromLTRB(12, 18, 12, 10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(
                 step.title,
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -256,7 +268,7 @@ class _TutorialCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(
                 step.body,
                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -267,14 +279,25 @@ class _TutorialCard extends StatelessWidget {
             const SizedBox(height: 12),
             Row(
               children: [
+                // Kept in the layout on the first card, unseen and inert, so
+                // the dots don't shift between cards.
+                Visibility(
+                  visible: index > 0,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: TextButton(
+                    style: secondary,
+                    onPressed: onBack,
+                    child: const Text('Back'),
+                  ),
+                ),
+                const SizedBox(width: 4),
                 _ProgressDots(index: index, count: _steps.length),
                 const Spacer(),
                 if (!isLast)
                   TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.onSurfaceVariant,
-                      visualDensity: VisualDensity.compact,
-                    ),
+                    style: secondary,
                     onPressed: onClose,
                     child: const Text('Skip'),
                   ),

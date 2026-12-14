@@ -25,6 +25,7 @@ test('first-run tutorial: three cards, then never again', async ({ context, page
   await test.step('card 1 of 3 points at the weight button', async () => {
     await expect(card(page, 'Weigh in each morning', 1)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
   });
 
   await test.step('Next moves to card 2 of 3', async () => {
@@ -38,6 +39,13 @@ test('first-run tutorial: three cards, then never again', async ({ context, page
     await expect(card(page, 'Watch your week', 3)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Skip' })).toHaveCount(0);
+  });
+
+  await test.step('Back returns to card 2 of 3', async () => {
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(card(page, 'Tap once per bite', 2)).toBeVisible();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(card(page, 'Watch your week', 3)).toBeVisible();
   });
 
   await test.step('Done closes it onto Home', async () => {

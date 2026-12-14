@@ -119,6 +119,23 @@ void main() {
     expect(find.text('Skip'), findsNothing);
   });
 
+  testWidgets('Back returns to the previous card, and card 1 has none', (
+    tester,
+  ) async {
+    await pumpShell(tester);
+    // Card 1 keeps an unseen Back for spacing, which can't be tapped.
+    expect(find.text('Back').hitTestable(), findsNothing);
+
+    await tapText(tester, 'Next');
+    await tapText(tester, 'Next');
+    expect(card3, findsOneWidget);
+
+    await tapText(tester, 'Back');
+    expect(card2, findsOneWidget);
+    await tapText(tester, 'Back');
+    expect(card1, findsOneWidget);
+  });
+
   testWidgets('swiping moves between cards both ways', (tester) async {
     await pumpShell(tester);
 
