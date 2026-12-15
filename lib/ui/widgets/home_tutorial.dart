@@ -169,7 +169,8 @@ class _HomeTutorialState extends State<HomeTutorial> {
   }
 
   /// The card for step [index]: under its target when that sits in the top
-  /// half, otherwise over it, with an arrow pointing at its centre.
+  /// half, otherwise over it, with an arrow pointing at its centre. It is kept
+  /// on screen even when the target is not, so its buttons stay reachable.
   Widget _placeCard(int index, Rect? target) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -208,20 +209,62 @@ class _HomeTutorialState extends State<HomeTutorial> {
           children: below ? [arrow, card] : [card, arrow],
         );
 
-        return Stack(
-          children: [
-            Positioned(
-              left: left,
-              width: cardWidth,
-              top: below ? target.bottom + gap : null,
-              bottom: below ? null : size.height - target.top + gap,
-              child: column,
-            ),
-          ],
+        final padding = MediaQuery.paddingOf(context);
+        return CustomSingleChildLayout(
+          delegate: _CardPlacement(
+            left: left,
+            width: cardWidth,
+            anchorY: below ? target.bottom + gap : target.top - gap,
+            below: below,
+            minY: padding.top + margin,
+            maxY: size.height - padding.bottom - margin,
+          ),
+          child: column,
         );
       },
     );
   }
+}
+
+/// Puts the card's top at [anchorY] when [below] its target, or its bottom
+/// there otherwise, then pulls it back inside [minY]..[maxY]: Home can scroll
+/// a target out of view, and the scrim stops the user scrolling it back.
+class _CardPlacement extends SingleChildLayoutDelegate {
+  _CardPlacement({
+    required this.left,
+    required this.width,
+    required this.anchorY,
+    required this.below,
+    required this.minY,
+    required this.maxY,
+  });
+
+  final double left;
+  final double width;
+  final double anchorY;
+  final bool below;
+  final double minY;
+  final double maxY;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints.tightFor(width: width);
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final top = below ? anchorY : anchorY - childSize.height;
+    final highest = math.max(minY, maxY - childSize.height);
+    return Offset(left, top.clamp(minY, highest));
+  }
+
+  @override
+  bool shouldRelayout(_CardPlacement old) =>
+      old.left != left ||
+      old.width != width ||
+      old.anchorY != anchorY ||
+      old.below != below ||
+      old.minY != minY ||
+      old.maxY != maxY;
 }
 
 class _TutorialCard extends StatelessWidget {

@@ -28,8 +28,9 @@ void main() {
   Future<SettingsRepository> pumpShell(
     WidgetTester tester, {
     bool tutorialSeen = false,
+    Size size = const Size(412, 915),
   }) async {
-    tester.view.physicalSize = const Size(412, 915);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -186,5 +187,24 @@ void main() {
     await tapText(tester, 'Next');
     final biteButton = tester.getRect(labelled(RegExp('^Log a bite')));
     expect(tester.getTopLeft(card2).dy, lessThan(biteButton.top));
+  });
+
+  testWidgets('a card stays on screen when Home scrolls its target away', (
+    tester,
+  ) async {
+    // Too short for Home to fit, so the bite button sits below the fold.
+    const size = Size(412, 480);
+    await pumpShell(tester, size: size);
+
+    for (final card in [card1, card2, card3]) {
+      final rect = tester.getRect(
+        find.ancestor(of: card, matching: find.byType(Material)).first,
+      );
+      expect(rect.top, greaterThanOrEqualTo(0));
+      expect(rect.bottom, lessThanOrEqualTo(size.height));
+      await tapText(tester, card == card3 ? 'Done' : 'Next');
+    }
+
+    expect(find.byType(HomeTutorial), findsNothing);
   });
 }
