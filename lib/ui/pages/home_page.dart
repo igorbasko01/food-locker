@@ -5,6 +5,7 @@ import 'package:food_locker/features/weight/data/weight.dart';
 import 'package:food_locker/features/weight/data/weight_manager.dart';
 import 'package:food_locker/ui/widgets/add_weight_dialog.dart';
 import 'package:food_locker/ui/widgets/bite_counter.dart';
+import 'package:food_locker/ui/widgets/home_tutorial.dart';
 import 'package:food_locker/ui/widgets/weekly_change_color.dart';
 import 'package:food_locker/ui/widgets/weekly_change_heatmap.dart';
 import 'package:food_locker/ui/widgets/weekly_change_legend.dart';
@@ -17,11 +18,14 @@ import 'package:provider/provider.dart';
 /// scrolls and a scroll gesture can't land on the bite button by accident;
 /// shorter screens fall back to scrolling.
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, this.isActive = true});
+  const HomePage({super.key, this.isActive = true, this.tutorialTargets});
 
   /// Whether Home is the visible tab, passed on to the [BiteCounter] for its
   /// wake-lock.
   final bool isActive;
+
+  /// Where the widgets the first-run tutorial points at are tagged.
+  final HomeTutorialTargets? tutorialTargets;
 
   @override
   Widget build(BuildContext context) {
@@ -45,19 +49,30 @@ class HomePage extends StatelessWidget {
                         style: theme.textTheme.titleSmall,
                       ),
                     ),
-                    TodayWeightButton(thisWeek: weeklyChanges.last.delta),
+                    KeyedSubtree(
+                      key: tutorialTargets?.weightButton,
+                      child: TodayWeightButton(
+                        thisWeek: weeklyChanges.last.delta,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                WeeklyChangeHeatmap(
-                  weeks: weeklyChanges,
-                  system: system,
-                  showNotStarted: true,
+                Column(
+                  key: tutorialTargets?.heatmap,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    WeeklyChangeHeatmap(
+                      weeks: weeklyChanges,
+                      system: system,
+                      showNotStarted: true,
+                    ),
+                    // An empty grid on its own reads as a bug rather than as
+                    // a log with nothing in it yet.
+                    if (!weeklyChanges.any((week) => week.hasData))
+                      const _FillsInHint(),
+                  ],
                 ),
-                // An empty grid on its own reads as a bug rather than as a
-                // log with nothing in it yet.
-                if (!weeklyChanges.any((week) => week.hasData))
-                  const _FillsInHint(),
                 const SizedBox(height: 8),
                 const WeeklyChangeLegend(),
               ],
@@ -67,7 +82,12 @@ class HomePage extends StatelessWidget {
             hasScrollBody: false,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 16.0),
-              child: Center(child: BiteCounter(isActive: isActive)),
+              child: Center(
+                child: BiteCounter(
+                  isActive: isActive,
+                  buttonKey: tutorialTargets?.biteButton,
+                ),
+              ),
             ),
           ),
         ],

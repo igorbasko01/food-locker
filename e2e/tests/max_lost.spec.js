@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const {
   stubWakeLock,
+  skipTutorial,
   collectErrors,
   enableSemantics,
   tab,
@@ -17,6 +18,7 @@ const md = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
 
 test('weight tab: max lost tracks the all-time high', async ({ context, page }) => {
   await stubWakeLock(context);
+  await skipTutorial(context);
   const errors = collectErrors(page);
 
   await test.step('fresh app shows the empty tile', async () => {

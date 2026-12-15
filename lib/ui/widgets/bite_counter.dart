@@ -18,12 +18,15 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 /// is released when that window lapses, when [isActive] turns false, when the
 /// app is backgrounded, and on dispose, so it never leaks beyond this widget.
 class BiteCounter extends StatefulWidget {
-  const BiteCounter({super.key, this.isActive = true});
+  const BiteCounter({super.key, this.isActive = true, this.buttonKey});
 
   /// Whether the tab holding this counter is visible. When `false` the
   /// wake-lock is released so it does not hold the screen on from behind
   /// another tab.
   final bool isActive;
+
+  /// Attached to the round button alone, for something that points at it.
+  final Key? buttonKey;
 
   @override
   State<BiteCounter> createState() => _BiteCounterState();
@@ -132,6 +135,7 @@ class _BiteCounterState extends State<BiteCounter> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 14),
         _BiteButton(
+          key: widget.buttonKey,
           zone: zone,
           count: biteManager.todayCount,
           // The ring fills while the next bite should wait, and is whole once
@@ -200,6 +204,7 @@ class _UnavailableNotice extends StatelessWidget {
 /// a bite', so the action is announced independently of the visual zone.
 class _BiteButton extends StatelessWidget {
   const _BiteButton({
+    super.key,
     required this.zone,
     required this.count,
     required this.progress,

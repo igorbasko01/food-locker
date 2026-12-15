@@ -18,6 +18,14 @@ async function stubWakeLock(context) {
   });
 }
 
+// Marks the first-run Home tutorial as seen, as shared_preferences stores it
+// on web, so a spec that isn't about the tutorial starts on Home itself.
+async function skipTutorial(context) {
+  await context.addInitScript(() => {
+    localStorage.setItem('flutter.tutorial_seen', 'true');
+  });
+}
+
 // Collects page errors and console.error messages for a final assertion.
 function collectErrors(page) {
   const errors = [];
@@ -118,6 +126,7 @@ function usDate(d) {
 
 module.exports = {
   stubWakeLock,
+  skipTutorial,
   collectErrors,
   enableSemantics,
   tab,
