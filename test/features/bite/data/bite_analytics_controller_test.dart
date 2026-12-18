@@ -5,7 +5,7 @@ import 'package:food_locker/features/bite/data/bite_analytics_controller.dart';
 import 'package:food_locker/features/bite/data/bite_database.dart';
 import 'package:food_locker/features/bite/data/bite_repository.dart';
 import 'package:food_locker/features/bite/data/drift_bite_repository.dart';
-import 'package:food_locker/features/weight/data/persistent_weight_repository.dart';
+import 'package:food_locker/features/weight/data/hive_weight_repository.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import '../../../helpers/test_repositories.dart';
 
@@ -16,7 +16,7 @@ import '../../../helpers/test_repositories.dart';
 void main() {
   late BiteDatabase db;
   late BiteRepository repo;
-  late PersistentWeightRepository weightRepo;
+  late HiveWeightRepository weightRepo;
   late BiteAnalyticsController controller;
 
   setUp(() async {

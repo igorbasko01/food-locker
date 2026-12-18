@@ -2,14 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:food_locker/core/units.dart';
 import 'package:food_locker/core/date_range.dart';
 import 'package:food_locker/features/weight/data/weight_manager.dart';
-import 'package:food_locker/features/weight/data/persistent_weight_repository.dart';
+import 'package:food_locker/features/weight/data/hive_weight_repository.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import '../../helpers/test_repositories.dart';
 
 void main() {
   group('WeightManager Statistics', () {
     late WeightManager manager;
-    late PersistentWeightRepository repository;
+    late HiveWeightRepository repository;
 
     setUp(() async {
       repository = await openTestWeightRepository();

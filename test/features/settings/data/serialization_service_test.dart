@@ -12,13 +12,13 @@ import 'package:food_locker/features/settings/data/pacing_config_backup_codec.da
 import 'package:food_locker/features/settings/data/profile_backup_codec.dart';
 import 'package:food_locker/features/settings/data/serialization_service.dart';
 import 'package:food_locker/features/settings/data/weight_backup_codec.dart';
-import 'package:food_locker/features/weight/data/persistent_weight_repository.dart';
+import 'package:food_locker/features/weight/data/hive_weight_repository.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import '../../../helpers/test_repositories.dart';
 
 /// A repository that records the order of the mutations it receives, so tests
 /// can assert on the clear-then-restore sequence rather than only the end state.
-class _RecordingWeightRepository extends PersistentWeightRepository {
+class _RecordingWeightRepository extends HiveWeightRepository {
   final List<String> operations = [];
 
   _RecordingWeightRepository(super.box);

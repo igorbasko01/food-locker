@@ -3,6 +3,7 @@ import 'package:food_locker/core/date_range.dart';
 import 'package:food_locker/features/weight/data/weekly_weight_change.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import 'package:food_locker/features/weight/data/weight_analytics.dart';
+import 'package:food_locker/features/weight/data/weight_queries.dart';
 import 'package:food_locker/features/weight/data/weight_repository.dart';
 
 class WeightManager extends ChangeNotifier {

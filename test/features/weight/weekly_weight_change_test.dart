@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_locker/core/units.dart';
-import 'package:food_locker/features/weight/data/persistent_weight_repository.dart';
+import 'package:food_locker/features/weight/data/hive_weight_repository.dart';
 import 'package:food_locker/features/weight/data/weekly_weight_change.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import 'package:food_locker/features/weight/data/weight_analytics.dart';
@@ -10,7 +10,7 @@ void main() {
   // A Saturday: the week it closes opens on Sunday the 9th.
   final asOf = DateTime(2026, 8, 15);
 
-  late PersistentWeightRepository repository;
+  late HiveWeightRepository repository;
   late WeightAnalytics analytics;
 
   setUp(() async {

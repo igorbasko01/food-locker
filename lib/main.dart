@@ -14,7 +14,7 @@ import 'package:food_locker/features/settings/data/settings_repository.dart';
 import 'package:food_locker/features/weight/data/hive_weight_entry.dart';
 import 'package:food_locker/features/weight/data/weight_manager.dart';
 import 'package:food_locker/features/weight/data/weight_repository.dart';
-import 'package:food_locker/features/weight/data/persistent_weight_repository.dart';
+import 'package:food_locker/features/weight/data/hive_weight_repository.dart';
 import 'package:food_locker/hive_registrar.g.dart';
 import 'package:food_locker/ui/app_shell.dart';
 import 'package:food_locker/ui/theme.dart';
@@ -30,7 +30,7 @@ void main() async {
   Hive.registerAdapters();
   final weightBox = await Hive.openBox<HiveWeightEntry>('weights');
 
-  final weightRepository = PersistentWeightRepository(weightBox);
+  final weightRepository = HiveWeightRepository(weightBox);
 
   final weightManager = WeightManager(weightRepository);
   await weightManager.initialize();
