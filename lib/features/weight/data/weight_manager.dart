@@ -3,7 +3,6 @@ import 'package:food_locker/core/date_range.dart';
 import 'package:food_locker/features/weight/data/weekly_weight_change.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import 'package:food_locker/features/weight/data/weight_analytics.dart';
-import 'package:food_locker/features/weight/data/weight_queries.dart';
 import 'package:food_locker/features/weight/data/weight_repository.dart';
 
 class WeightManager extends ChangeNotifier {
@@ -51,7 +50,7 @@ class WeightManager extends ChangeNotifier {
 
   /// The one load path: every mutation reloads and notifies through here.
   void _reloadHistory() {
-    _weights = _weightRepository.getWeightsSince(_historyRange.from);
+    _weights = _weightRepository.getWeightsInRange(from: _historyRange.from);
     notifyListeners();
   }
 

@@ -23,13 +23,16 @@ class HiveWeightRepository implements WeightRepository {
   }
 
   @override
-  List<WeightEntry> getWeightsInRange(DateTime from, DateTime to) {
-    final fromDay = DateTime(from.year, from.month, from.day);
-    final toDay = DateTime(to.year, to.month, to.day);
-    return getAllWeights().where((w) {
+  List<WeightEntry> getWeightsInRange({DateTime? from, DateTime? to}) {
+    final fromDay = from == null ? null : DateTime(from.year, from.month, from.day);
+    final toDay = to == null ? null : DateTime(to.year, to.month, to.day);
+    final weights = getAllWeights().where((w) {
       final day = DateTime(w.date.year, w.date.month, w.date.day);
-      return !day.isBefore(fromDay) && day.isBefore(toDay);
+      return (fromDay == null || !day.isBefore(fromDay)) &&
+          (toDay == null || day.isBefore(toDay));
     }).toList();
+    weights.sort((a, b) => b.date.compareTo(a.date));
+    return weights;
   }
 
   @override

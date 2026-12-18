@@ -59,7 +59,7 @@ void main() {
       await repository.saveWeight(WeightEntry(date: toDay, weight: Weight(73.0, MeasurementSystem.metric))); // exclusive
 
       final days = repository
-          .getWeightsInRange(fromDay, toDay)
+          .getWeightsInRange(from: fromDay, to: toDay)
           .map((w) => w.date)
           .toSet();
 
@@ -76,8 +76,8 @@ void main() {
       );
 
       final result = repository.getWeightsInRange(
-        DateTime(2023, 5, 12),
-        DateTime(2023, 5, 13),
+        from: DateTime(2023, 5, 12),
+        to: DateTime(2023, 5, 13),
       );
 
       expect(result, hasLength(1));
@@ -88,9 +88,69 @@ void main() {
       await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 1), weight: Weight(70.0, MeasurementSystem.metric)));
 
       expect(
-        repository.getWeightsInRange(DateTime(2023, 6, 1), DateTime(2023, 6, 30)),
+        repository.getWeightsInRange(from: DateTime(2023, 6, 1), to: DateTime(2023, 6, 30)),
         isEmpty,
       );
+    });
+
+    test('getWeightsInRange with only from keeps that day and everything after it, future included',
+        () async {
+      final from = DateTime(2023, 5, 10);
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 9), weight: Weight(70.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: from, weight: Weight(71.0, MeasurementSystem.metric)));
+      await repository.saveWeight(
+        WeightEntry(date: DateTime(2023, 5, 12, 14, 30), weight: Weight(72.0, MeasurementSystem.metric)),
+      );
+      await repository.saveWeight(WeightEntry(date: DateTime(2999, 1, 1), weight: Weight(73.0, MeasurementSystem.metric)));
+
+      final values = repository
+          .getWeightsInRange(from: from)
+          .map((w) => w.weight.value(MeasurementSystem.metric))
+          .toSet();
+
+      expect(values, {71.0, 72.0, 73.0});
+    });
+
+    test('getWeightsInRange with only to keeps everything before that day',
+        () async {
+      await repository.saveWeight(WeightEntry(date: DateTime(2000, 1, 1), weight: Weight(70.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 9, 23), weight: Weight(71.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 10), weight: Weight(72.0, MeasurementSystem.metric)));
+
+      final values = repository
+          .getWeightsInRange(to: DateTime(2023, 5, 10))
+          .map((w) => w.weight.value(MeasurementSystem.metric))
+          .toSet();
+
+      expect(values, {70.0, 71.0});
+    });
+
+    test('getWeightsInRange with no bounds returns every weigh-in', () async {
+      await repository.saveWeight(WeightEntry(date: DateTime(2000, 1, 1), weight: Weight(70.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2999, 1, 1), weight: Weight(71.0, MeasurementSystem.metric)));
+
+      expect(repository.getWeightsInRange(), hasLength(2));
+    });
+
+    test('getWeightsInRange returns the weigh-ins newest first', () async {
+      // Saved out of order, and across a month whose unpadded key ("2023-10-1")
+      // sorts before "2023-5-14" as text, so store order is not date order.
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 10), weight: Weight(71.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 10, 1), weight: Weight(75.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 14), weight: Weight(74.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 12), weight: Weight(72.0, MeasurementSystem.metric)));
+
+      final dates = repository
+          .getWeightsInRange(from: DateTime(2023, 5, 10))
+          .map((w) => w.date)
+          .toList();
+
+      expect(dates, [
+        DateTime(2023, 10, 1),
+        DateTime(2023, 5, 14),
+        DateTime(2023, 5, 12),
+        DateTime(2023, 5, 10),
+      ]);
     });
 
     test('isEmpty tracks whether the store holds anything', () async {
