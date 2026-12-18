@@ -62,10 +62,9 @@ class WeightAnalytics {
   /// [trendPerWeek] and [weeklyChanges] measure over.
   List<WeightEntry> get _loggedEntries {
     final today = _dayOf(DateTime.now());
-    return _weightRepository
-        .getAllWeights()
-        .where((entry) => !_dayOf(entry.date).isAfter(today))
-        .toList(growable: false);
+    return _weightRepository.getWeightsInRange(
+      to: DateTime(today.year, today.month, today.day + 1),
+    );
   }
 
   static WeightEntry _newer(WeightEntry a, WeightEntry b) => b.date.isAfter(a.date) ? b : a;

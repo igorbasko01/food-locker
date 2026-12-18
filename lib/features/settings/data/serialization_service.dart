@@ -54,7 +54,7 @@ class SerializationService {
     final biteRepo = context.read<BiteRepository>();
     final settingsRepo = context.read<SettingsRepository>();
 
-    final weights = weightRepo.getAllWeights();
+    final weights = weightRepo.getWeightsInRange();
     final bites = await _allBites(biteRepo);
     // A height is something the user entered, so it counts as data worth
     // exporting on its own — unlike the pacing thresholds, which are seeded.

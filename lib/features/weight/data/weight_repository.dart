@@ -6,12 +6,12 @@ import 'package:food_locker/features/weight/data/weight.dart';
 abstract class WeightRepository {
   WeightEntry? getWeightForDay(DateTime date);
   Future<void> saveWeight(WeightEntry weight);
-  List<WeightEntry> getAllWeights();
 
   /// Weigh-ins whose calendar day falls in `[from, to)`, newest first. Both
   /// bounds and each weigh-in are compared day-granular (normalised to their
   /// calendar day). A null bound leaves that side open, so a null [to] keeps
-  /// future-dated weigh-ins. Empty when the range holds none.
+  /// future-dated weigh-ins and no bounds returns every weigh-in. Empty when
+  /// the range holds none.
   List<WeightEntry> getWeightsInRange({DateTime? from, DateTime? to});
 
   Future<void> deleteWeight(DateTime date);

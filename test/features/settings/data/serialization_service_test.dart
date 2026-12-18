@@ -202,7 +202,7 @@ void main() {
 
       await service.restoreFromBackup(repo, _RecordingBiteRepository(), backup, settingsRepo: await createTestSettingsRepository());
 
-      final restored = repo.getAllWeights();
+      final restored = repo.getWeightsInRange();
       expect(restored.map((w) => w.weight.value(MeasurementSystem.metric)), containsAll([75.5, 75.0]));
       // The pre-existing weight is gone: the restore is a replace, not a merge.
       expect(restored.any((w) => w.weight.value(MeasurementSystem.metric) == 99.9), isFalse);
@@ -236,7 +236,7 @@ void main() {
         settingsRepo: await createTestSettingsRepository(),
       );
 
-      expect(repo.getAllWeights(), isEmpty);
+      expect(repo.getWeightsInRange(), isEmpty);
     });
 
     test('restores bites from a two-store backup, clearing first', () async {
@@ -419,7 +419,7 @@ void main() {
           settingsRepo: settingsRepo,
         );
 
-        expect(weightRepo.getAllWeights().single.weight.value(MeasurementSystem.metric), 75.5);
+        expect(weightRepo.getWeightsInRange().single.weight.value(MeasurementSystem.metric), 75.5);
         expect(biteRepo.loggedMs, [1000, 2000]);
         expect(biteRepo.savedConfigs.single.b2S, 30);
         expect(settingsRepo.heightCm, 180);
@@ -499,7 +499,7 @@ void main() {
       expect(weightRepo.operations, isEmpty);
       expect(biteRepo.operations, isEmpty);
       expect(biteRepo.configOperations, isEmpty);
-      expect(weightRepo.getAllWeights().single.weight.value(MeasurementSystem.metric), 99.9);
+      expect(weightRepo.getWeightsInRange().single.weight.value(MeasurementSystem.metric), 99.9);
     });
 
     test('restores when the confirmation is accepted', () async {
@@ -520,7 +520,7 @@ void main() {
 
       expect(restored, isTrue);
       expect(restoreStarted, isTrue);
-      expect(weightRepo.getAllWeights().single.weight.value(MeasurementSystem.metric), 75.5);
+      expect(weightRepo.getWeightsInRange().single.weight.value(MeasurementSystem.metric), 75.5);
       expect(biteRepo.loggedMs, [1000]);
       expect(biteRepo.savedConfigs, hasLength(1));
     });
@@ -561,7 +561,7 @@ void main() {
       );
 
       expect(restored, isTrue);
-      expect(weightRepo.getAllWeights().single.weight.value(MeasurementSystem.metric), 75.5);
+      expect(weightRepo.getWeightsInRange().single.weight.value(MeasurementSystem.metric), 75.5);
     });
   });
 
@@ -583,7 +583,7 @@ void main() {
       await service.clearAllData(weightRepo, biteRepo, settingsRepo: await createTestSettingsRepository());
 
       expect(weightRepo.operations, ['clear']);
-      expect(weightRepo.getAllWeights(), isEmpty);
+      expect(weightRepo.getWeightsInRange(), isEmpty);
       expect(biteRepo.operations, ['clear']);
       expect(biteRepo.loggedMs, isEmpty);
       // The retuned version goes with the rest; the default replaces it.
@@ -606,7 +606,7 @@ void main() {
 
       await service.clearAllData(weightRepo, biteRepo, settingsRepo: await createTestSettingsRepository());
 
-      expect(weightRepo.getAllWeights(), isEmpty);
+      expect(weightRepo.getWeightsInRange(), isEmpty);
       expect(
         await biteRepo.bitesInRange(DateTime(2026), DateTime(2027)),
         isEmpty,

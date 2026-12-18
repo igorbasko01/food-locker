@@ -76,7 +76,7 @@ void main() {
         expect(history.length, 7);
         expect(history.first.weight.value(MeasurementSystem.metric), 80.0);
         expect(history.last.weight.value(MeasurementSystem.metric), 86.0);
-        expect(repository.getAllWeights().length, 9);
+        expect(repository.getWeightsInRange().length, 9);
       });
 
       test('drops entries older than the window', () async {
@@ -88,7 +88,7 @@ void main() {
           Weight(90.0, MeasurementSystem.metric),
         );
 
-        expect(repository.getAllWeights(), hasLength(1));
+        expect(repository.getWeightsInRange(), hasLength(1));
         expect(manager.history, isEmpty);
       });
 

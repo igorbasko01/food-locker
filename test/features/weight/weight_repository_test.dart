@@ -28,7 +28,7 @@ void main() {
       await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 20, 7), weight: Weight(80.0, MeasurementSystem.metric)));
       await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 20, 21), weight: Weight(79.5, MeasurementSystem.metric)));
 
-      expect(repository.getAllWeights(), hasLength(1));
+      expect(repository.getWeightsInRange(), hasLength(1));
       expect(repository.getWeightForDay(DateTime(2023, 5, 20))?.weight.value(MeasurementSystem.metric), 79.5);
     });
 
@@ -45,7 +45,7 @@ void main() {
 
       await repository.deleteWeight(DateTime(2023, 5, 20, 12));
 
-      expect(repository.getAllWeights().map((w) => w.date), [DateTime(2023, 5, 21)]);
+      expect(repository.getWeightsInRange().map((w) => w.date), [DateTime(2023, 5, 21)]);
     });
 
     test('getWeightsInRange returns only weigh-ins inside [from, to)', () async {

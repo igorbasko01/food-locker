@@ -196,7 +196,7 @@ void main() {
         sink.savedBytes.single,
         settingsRepo: await createTestSettingsRepository(),
       );
-      expect(weightRepo.getAllWeights().single.weight.value(MeasurementSystem.metric), 75.5);
+      expect(weightRepo.getWeightsInRange().single.weight.value(MeasurementSystem.metric), 75.5);
     });
 
     testWidgets('fires onShareReady once the bytes are handed over', (
@@ -318,7 +318,7 @@ void main() {
       );
 
       expect(restored, isTrue);
-      expect(weightRepo.getAllWeights().single.weight.value(MeasurementSystem.metric), 75.5);
+      expect(weightRepo.getWeightsInRange().single.weight.value(MeasurementSystem.metric), 75.5);
       expect(biteRepo.bites.single.millisecondsSinceEpoch, 1000);
       expect(biteRepo.configs.single.b2S, 30);
       expect(settingsRepo.heightCm, 180);
@@ -357,7 +357,7 @@ void main() {
       );
 
       expect(restored, isTrue);
-      expect(weightRepo.getAllWeights().single.weight.value(MeasurementSystem.metric), 75.5);
+      expect(weightRepo.getWeightsInRange().single.weight.value(MeasurementSystem.metric), 75.5);
       expect(biteRepo.bites.single.millisecondsSinceEpoch, 1000);
       expect(biteRepo.configs.single.b2S, 30);
       expect(settingsRepo.heightCm, 180);
@@ -390,7 +390,7 @@ void main() {
       );
 
       expect(restored, isFalse);
-      expect(weightRepo.getAllWeights().single.weight.value(MeasurementSystem.metric), 80);
+      expect(weightRepo.getWeightsInRange().single.weight.value(MeasurementSystem.metric), 80);
       expect(settingsRepo.heightCm, 170);
     });
   });
