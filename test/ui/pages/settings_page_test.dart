@@ -296,7 +296,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Clear all data?'), findsOneWidget);
-      expect(weightRepo.getAllWeights(), hasLength(1));
+      expect(weightRepo.getWeightsInRange(), hasLength(1));
     });
 
     testWidgets('cancelling leaves the stores untouched', (tester) async {
@@ -308,7 +308,7 @@ void main() {
       await pumpToast(tester);
 
       expect(find.text('Clear all data?'), findsNothing);
-      expect(weightRepo.getAllWeights(), hasLength(1));
+      expect(weightRepo.getWeightsInRange(), hasLength(1));
       expect(find.text('All data cleared'), findsNothing);
     });
 
@@ -341,7 +341,7 @@ void main() {
       await tapClear(tester, confirm: true);
       await pumpToast(tester);
 
-      expect(weightRepo.getAllWeights(), isEmpty);
+      expect(weightRepo.getWeightsInRange(), isEmpty);
       expect(weightManager.history, isEmpty);
       expect(biteManager.todayCount, 0);
       // Back to a fresh install's thresholds rather than the cleared ones.

@@ -16,7 +16,7 @@ import 'package:food_locker/features/settings/data/backup_format.dart';
 import 'package:food_locker/features/settings/data/serialization_service.dart';
 import 'package:food_locker/features/settings/data/settings_repository.dart';
 import 'package:food_locker/features/settings/data/weight_backup_codec.dart';
-import 'package:food_locker/features/weight/data/persistent_weight_repository.dart';
+import 'package:food_locker/features/weight/data/hive_weight_repository.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import 'package:food_locker/features/weight/data/weight_repository.dart';
 import 'package:provider/provider.dart';
@@ -144,7 +144,7 @@ void main() {
         .then((_) => body(captured));
   }
 
-  Future<PersistentWeightRepository> weightRepoWith(double value) async {
+  Future<HiveWeightRepository> weightRepoWith(double value) async {
     final repo = await openTestWeightRepository();
     await repo.saveWeight(WeightEntry(date: DateTime(2023, 10, 27), weight: Weight(value, MeasurementSystem.metric)));
     return repo;
@@ -196,7 +196,7 @@ void main() {
         sink.savedBytes.single,
         settingsRepo: await createTestSettingsRepository(),
       );
-      expect(weightRepo.getAllWeights().single.weight.value(MeasurementSystem.metric), 75.5);
+      expect(weightRepo.getWeightsInRange().single.weight.value(MeasurementSystem.metric), 75.5);
     });
 
     testWidgets('fires onShareReady once the bytes are handed over', (
@@ -318,7 +318,7 @@ void main() {
       );
 
       expect(restored, isTrue);
-      expect(weightRepo.getAllWeights().single.weight.value(MeasurementSystem.metric), 75.5);
+      expect(weightRepo.getWeightsInRange().single.weight.value(MeasurementSystem.metric), 75.5);
       expect(biteRepo.bites.single.millisecondsSinceEpoch, 1000);
       expect(biteRepo.configs.single.b2S, 30);
       expect(settingsRepo.heightCm, 180);
@@ -357,7 +357,7 @@ void main() {
       );
 
       expect(restored, isTrue);
-      expect(weightRepo.getAllWeights().single.weight.value(MeasurementSystem.metric), 75.5);
+      expect(weightRepo.getWeightsInRange().single.weight.value(MeasurementSystem.metric), 75.5);
       expect(biteRepo.bites.single.millisecondsSinceEpoch, 1000);
       expect(biteRepo.configs.single.b2S, 30);
       expect(settingsRepo.heightCm, 180);
@@ -390,7 +390,7 @@ void main() {
       );
 
       expect(restored, isFalse);
-      expect(weightRepo.getAllWeights().single.weight.value(MeasurementSystem.metric), 80);
+      expect(weightRepo.getWeightsInRange().single.weight.value(MeasurementSystem.metric), 80);
       expect(settingsRepo.heightCm, 170);
     });
   });

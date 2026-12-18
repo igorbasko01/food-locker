@@ -14,7 +14,7 @@ enum WeightUnit {
   pounds,
 }
 
-/// A [WeightEntry] as the Hive box stores it. Only [PersistentWeightRepository]
+/// A [WeightEntry] as the Hive box stores it. Only [HiveWeightRepository]
 /// and the box setup use this; everything else reads [WeightEntry].
 @HiveType(typeId: 4)
 class HiveWeightEntry {

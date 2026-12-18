@@ -1,67 +1,51 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_locker/core/units.dart';
-import 'package:food_locker/features/weight/data/persistent_weight_repository.dart';
+import 'package:food_locker/features/weight/data/hive_weight_repository.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import '../../helpers/test_repositories.dart';
 
 void main() {
-  group('WeightRepositoryHelper / PersistentWeightRepository', () {
-    late PersistentWeightRepository repository;
+  group('HiveWeightRepository', () {
+    late HiveWeightRepository repository;
 
     setUp(() async {
       repository = await openTestWeightRepository();
     });
 
-    test('getKey returns formatted date string', () {
-      final date = DateTime(2023, 5, 20);
-      expect(repository.getKey(date), '2023-5-20');
+    test('stores each weigh-in under its unpadded year-month-day key',
+        () async {
+      // Existing users' boxes are keyed in this format; a change orphans them.
+      final box = await openTestWeightBox();
+      final repository = HiveWeightRepository(box);
+
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 20, 8, 15), weight: Weight(80.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 11, 3), weight: Weight(79.0, MeasurementSystem.metric)));
+
+      expect(box.keys.toSet(), {'2023-5-20', '2023-11-3'});
     });
 
-    test('getCacheKey returns correct key based on since date', () {
-      expect(repository.getCacheKey(null), 'all_time');
-      final since = DateTime(2023, 5, 20);
-      expect(
-        repository.getCacheKey(since),
-        'since_${DateTime(2023, 5, 20).toIso8601String()}',
-      );
+    test('a second save on the same day replaces the first', () async {
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 20, 7), weight: Weight(80.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 20, 21), weight: Weight(79.5, MeasurementSystem.metric)));
+
+      expect(repository.getWeightsInRange(), hasLength(1));
+      expect(repository.getWeightForDay(DateTime(2023, 5, 20))?.weight.value(MeasurementSystem.metric), 79.5);
     });
 
-    test('getLowestWeight returns null when empty', () {
-      expect(repository.getLowestWeight(), isNull);
+    test('getWeightForDay finds the weigh-in by its calendar day', () async {
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 20), weight: Weight(80.0, MeasurementSystem.metric)));
+
+      expect(repository.getWeightForDay(DateTime(2023, 5, 20, 23, 59))?.weight.value(MeasurementSystem.metric), 80.0);
+      expect(repository.getWeightForDay(DateTime(2023, 5, 21)), isNull);
     });
 
-    test('getLowestWeight returns minimum value', () async {
-      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 10), weight: Weight(80.0, MeasurementSystem.metric)));
-      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 11), weight: Weight(75.0, MeasurementSystem.metric)));
-      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 12), weight: Weight(78.0, MeasurementSystem.metric)));
+    test('deleteWeight removes only that day', () async {
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 20), weight: Weight(80.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 21), weight: Weight(79.0, MeasurementSystem.metric)));
 
-      expect(repository.getLowestWeight()?.value(MeasurementSystem.metric), 75.0);
-    });
+      await repository.deleteWeight(DateTime(2023, 5, 20, 12));
 
-    test('getLowestWeight with since parameter filters correctly', () async {
-      final baseDate = DateTime(2023, 5, 10);
-      await repository.saveWeight(WeightEntry(date: baseDate, weight: Weight(70.0, MeasurementSystem.metric))); // older, lower
-      await repository.saveWeight(WeightEntry(date: baseDate.add(const Duration(days: 2)), weight: Weight(75.0, MeasurementSystem.metric)));
-      await repository.saveWeight(WeightEntry(date: baseDate.add(const Duration(days: 4)), weight: Weight(72.0, MeasurementSystem.metric)));
-
-      expect(repository.getLowestWeight(since: baseDate.add(const Duration(days: 1)))?.value(MeasurementSystem.metric), 72.0);
-    });
-
-    test('getLowestWeight caches result and invalidates correctly', () async {
-      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 10), weight: Weight(80.0, MeasurementSystem.metric)));
-      expect(repository.getLowestWeight()?.value(MeasurementSystem.metric), 80.0);
-
-      // Save a new lower weight, which should invalidate cache
-      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 11), weight: Weight(75.0, MeasurementSystem.metric)));
-      expect(repository.getLowestWeight()?.value(MeasurementSystem.metric), 75.0);
-
-      // Delete weight, which should invalidate cache
-      await repository.deleteWeight(DateTime(2023, 5, 11));
-      expect(repository.getLowestWeight()?.value(MeasurementSystem.metric), 80.0);
-
-      // Clear, which should invalidate cache
-      await repository.clear();
-      expect(repository.getLowestWeight(), isNull);
+      expect(repository.getWeightsInRange().map((w) => w.date), [DateTime(2023, 5, 21)]);
     });
 
     test('getWeightsInRange returns only weigh-ins inside [from, to)', () async {
@@ -75,7 +59,7 @@ void main() {
       await repository.saveWeight(WeightEntry(date: toDay, weight: Weight(73.0, MeasurementSystem.metric))); // exclusive
 
       final days = repository
-          .getWeightsInRange(fromDay, toDay)
+          .getWeightsInRange(from: fromDay, to: toDay)
           .map((w) => w.date)
           .toSet();
 
@@ -92,8 +76,8 @@ void main() {
       );
 
       final result = repository.getWeightsInRange(
-        DateTime(2023, 5, 12),
-        DateTime(2023, 5, 13),
+        from: DateTime(2023, 5, 12),
+        to: DateTime(2023, 5, 13),
       );
 
       expect(result, hasLength(1));
@@ -104,46 +88,69 @@ void main() {
       await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 1), weight: Weight(70.0, MeasurementSystem.metric)));
 
       expect(
-        repository.getWeightsInRange(DateTime(2023, 6, 1), DateTime(2023, 6, 30)),
+        repository.getWeightsInRange(from: DateTime(2023, 6, 1), to: DateTime(2023, 6, 30)),
         isEmpty,
       );
     });
 
-    test('getWeightsSince keeps the day itself and everything after it', () async {
-      final since = DateTime(2023, 5, 10);
+    test('getWeightsInRange with only from keeps that day and everything after it, future included',
+        () async {
+      final from = DateTime(2023, 5, 10);
       await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 9), weight: Weight(70.0, MeasurementSystem.metric)));
-      await repository.saveWeight(WeightEntry(date: since, weight: Weight(71.0, MeasurementSystem.metric)));
-      // Stored with a time component, and dated past `since` — both still count.
+      await repository.saveWeight(WeightEntry(date: from, weight: Weight(71.0, MeasurementSystem.metric)));
       await repository.saveWeight(
         WeightEntry(date: DateTime(2023, 5, 12, 14, 30), weight: Weight(72.0, MeasurementSystem.metric)),
       );
+      await repository.saveWeight(WeightEntry(date: DateTime(2999, 1, 1), weight: Weight(73.0, MeasurementSystem.metric)));
 
-      final values = repository.getWeightsSince(since).map((w) => w.weight.value(MeasurementSystem.metric)).toSet();
+      final values = repository
+          .getWeightsInRange(from: from)
+          .map((w) => w.weight.value(MeasurementSystem.metric))
+          .toSet();
 
-      expect(values, {71.0, 72.0});
+      expect(values, {71.0, 72.0, 73.0});
     });
 
-    test('getWeightsSince returns the weigh-ins newest first', () async {
+    test('getWeightsInRange with only to keeps everything before that day',
+        () async {
+      await repository.saveWeight(WeightEntry(date: DateTime(2000, 1, 1), weight: Weight(70.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 9, 23), weight: Weight(71.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 10), weight: Weight(72.0, MeasurementSystem.metric)));
+
+      final values = repository
+          .getWeightsInRange(to: DateTime(2023, 5, 10))
+          .map((w) => w.weight.value(MeasurementSystem.metric))
+          .toSet();
+
+      expect(values, {70.0, 71.0});
+    });
+
+    test('getWeightsInRange with no bounds returns every weigh-in', () async {
+      await repository.saveWeight(WeightEntry(date: DateTime(2000, 1, 1), weight: Weight(70.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2999, 1, 1), weight: Weight(71.0, MeasurementSystem.metric)));
+
+      expect(repository.getWeightsInRange(), hasLength(2));
+    });
+
+    test('getWeightsInRange returns the weigh-ins newest first', () async {
+      // Saved out of order, and across a month whose unpadded key ("2023-10-1")
+      // sorts before "2023-5-14" as text, so store order is not date order.
       await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 10), weight: Weight(71.0, MeasurementSystem.metric)));
+      await repository.saveWeight(WeightEntry(date: DateTime(2023, 10, 1), weight: Weight(75.0, MeasurementSystem.metric)));
       await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 14), weight: Weight(74.0, MeasurementSystem.metric)));
       await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 12), weight: Weight(72.0, MeasurementSystem.metric)));
 
       final dates = repository
-          .getWeightsSince(DateTime(2023, 5, 10))
+          .getWeightsInRange(from: DateTime(2023, 5, 10))
           .map((w) => w.date)
           .toList();
 
       expect(dates, [
+        DateTime(2023, 10, 1),
         DateTime(2023, 5, 14),
         DateTime(2023, 5, 12),
         DateTime(2023, 5, 10),
       ]);
-    });
-
-    test('getWeightsSince is empty when every weigh-in predates it', () async {
-      await repository.saveWeight(WeightEntry(date: DateTime(2023, 5, 1), weight: Weight(70.0, MeasurementSystem.metric)));
-
-      expect(repository.getWeightsSince(DateTime(2023, 6, 1)), isEmpty);
     });
 
     test('isEmpty tracks whether the store holds anything', () async {

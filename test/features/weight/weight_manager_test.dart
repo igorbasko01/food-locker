@@ -2,14 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:food_locker/core/units.dart';
 import 'package:food_locker/core/date_range.dart';
 import 'package:food_locker/features/weight/data/weight_manager.dart';
-import 'package:food_locker/features/weight/data/persistent_weight_repository.dart';
+import 'package:food_locker/features/weight/data/hive_weight_repository.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import '../../helpers/test_repositories.dart';
 
 void main() {
   group('WeightManager Statistics', () {
     late WeightManager manager;
-    late PersistentWeightRepository repository;
+    late HiveWeightRepository repository;
 
     setUp(() async {
       repository = await openTestWeightRepository();
@@ -76,7 +76,7 @@ void main() {
         expect(history.length, 7);
         expect(history.first.weight.value(MeasurementSystem.metric), 80.0);
         expect(history.last.weight.value(MeasurementSystem.metric), 86.0);
-        expect(repository.getAllWeights().length, 9);
+        expect(repository.getWeightsInRange().length, 9);
       });
 
       test('drops entries older than the window', () async {
@@ -88,7 +88,7 @@ void main() {
           Weight(90.0, MeasurementSystem.metric),
         );
 
-        expect(repository.getAllWeights(), hasLength(1));
+        expect(repository.getWeightsInRange(), hasLength(1));
         expect(manager.history, isEmpty);
       });
 

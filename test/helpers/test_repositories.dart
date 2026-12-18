@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:food_locker/core/units.dart';
 import 'package:food_locker/features/settings/data/preferences_settings_repository.dart';
 import 'package:food_locker/features/weight/data/hive_weight_entry.dart';
-import 'package:food_locker/features/weight/data/persistent_weight_repository.dart';
+import 'package:food_locker/features/weight/data/hive_weight_repository.dart';
 import 'package:food_locker/hive_registrar.g.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,8 +28,8 @@ Future<Box<HiveWeightEntry>> openTestWeightBox() async {
 }
 
 /// The production weight repository over [openTestWeightBox].
-Future<PersistentWeightRepository> openTestWeightRepository() async =>
-    PersistentWeightRepository(await openTestWeightBox());
+Future<HiveWeightRepository> openTestWeightRepository() async =>
+    HiveWeightRepository(await openTestWeightBox());
 
 /// The production settings repository over mocked `shared_preferences`,
 /// starting from the given values. The tutorial counts as seen unless

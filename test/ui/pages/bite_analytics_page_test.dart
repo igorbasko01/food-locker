@@ -9,7 +9,7 @@ import 'package:food_locker/features/bite/data/bite_database.dart';
 import 'package:food_locker/features/bite/data/bite_repository.dart';
 import 'package:food_locker/features/settings/data/settings_manager.dart';
 import 'package:food_locker/features/bite/data/drift_bite_repository.dart';
-import 'package:food_locker/features/weight/data/persistent_weight_repository.dart';
+import 'package:food_locker/features/weight/data/hive_weight_repository.dart';
 import 'package:food_locker/features/weight/data/weight.dart';
 import 'package:food_locker/features/weight/data/weight_repository.dart';
 import 'package:food_locker/ui/pages/bite_analytics_page.dart';
@@ -23,7 +23,7 @@ import '../../helpers/test_repositories.dart';
 void main() {
   late BiteDatabase db;
   late BiteRepository repo;
-  late PersistentWeightRepository weightRepo;
+  late HiveWeightRepository weightRepo;
 
   setUp(() async {
     db = BiteDatabase.forTesting(NativeDatabase.memory());

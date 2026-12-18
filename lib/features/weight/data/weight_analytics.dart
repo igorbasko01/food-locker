@@ -62,10 +62,9 @@ class WeightAnalytics {
   /// [trendPerWeek] and [weeklyChanges] measure over.
   List<WeightEntry> get _loggedEntries {
     final today = _dayOf(DateTime.now());
-    return _weightRepository
-        .getAllWeights()
-        .where((entry) => !_dayOf(entry.date).isAfter(today))
-        .toList(growable: false);
+    return _weightRepository.getWeightsInRange(
+      to: DateTime(today.year, today.month, today.day + 1),
+    );
   }
 
   static WeightEntry _newer(WeightEntry a, WeightEntry b) => b.date.isAfter(a.date) ? b : a;
@@ -98,8 +97,8 @@ class WeightAnalytics {
       today.day - (trendWindowDays - 1),
     );
     final entries = _weightRepository.getWeightsInRange(
-      from,
-      DateTime(today.year, today.month, today.day + 1),
+      from: from,
+      to: DateTime(today.year, today.month, today.day + 1),
     );
     if (entries.isEmpty) return null;
 
@@ -139,10 +138,11 @@ class WeightAnalytics {
     final weekStarts = _weekStartsEndingAt(asOf ?? DateTime.now(), weeks + 1);
     final entriesByWeek = <DateTime, List<WeightEntry>>{};
 
-    for (final weight in _weightRepository.getWeightsSince(weekStarts.first)) {
+    for (final weight
+        in _weightRepository.getWeightsInRange(from: weekStarts.first)) {
       final start = _weekStart(weight.date);
-      // getWeightsSince is unbounded above, so future-dated weigh-ins arrive
-      // with no cell to sit in.
+      // The range is open above, so future-dated weigh-ins arrive with no
+      // cell to sit in.
       if (start.isAfter(weekStarts.last)) continue;
       entriesByWeek.putIfAbsent(start, () => []).add(weight);
     }
