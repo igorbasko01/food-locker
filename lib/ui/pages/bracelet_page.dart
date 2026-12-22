@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_connection.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_manager.dart';
+import 'package:food_locker/ui/pages/tracking_sessions_page.dart';
 import 'package:provider/provider.dart';
 
 /// Scans for and connects to the bite-tracker bracelet, and shows what it
@@ -89,6 +90,8 @@ class _DisconnectedView extends StatelessWidget {
               ),
             ),
         ],
+        const Divider(),
+        const _SessionsTile(),
       ],
     );
   }
@@ -145,6 +148,8 @@ class _ConnectedView extends StatelessWidget {
         ),
         const Divider(),
         _ImuStreamCheck(manager: manager),
+        const Divider(),
+        const _SessionsTile(),
         const SizedBox(height: 16),
         OutlinedButton.icon(
           onPressed: manager.disconnect,
@@ -245,6 +250,25 @@ class _ImuStreamCheck extends StatelessWidget {
                 label: const Text('Stop check'),
               ),
       ],
+    );
+  }
+}
+
+/// Opens the recorded tracking sessions.
+class _SessionsTile extends StatelessWidget {
+  const _SessionsTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.folder_open),
+      title: const Text('Sessions'),
+      subtitle: const Text('Record motion, labelled by your Bite taps'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const TrackingSessionsPage(),
+      )),
     );
   }
 }
