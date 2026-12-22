@@ -7,6 +7,8 @@ import 'package:food_locker/features/bite/data/bite_repository.dart';
 import 'package:food_locker/features/bite/data/drift_bite_repository.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_connection.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_manager.dart';
+import 'package:food_locker/features/bracelet/data/session_store.dart';
+import 'package:food_locker/features/bracelet/data/tracking_session_manager.dart';
 import 'package:food_locker/features/settings/data/preferences_settings_repository.dart';
 import 'package:food_locker/features/settings/data/serialization_service.dart';
 import 'package:food_locker/features/settings/data/settings_manager.dart';
@@ -20,8 +22,10 @@ import 'package:food_locker/ui/app_shell.dart';
 import 'package:food_locker/ui/theme.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +44,23 @@ void main() async {
   final biteManager = BiteManager(biteRepository);
   await biteManager.initialize();
 
-  final braceletManager = BraceletManager(createBraceletConnection());
+  final braceletConnection = createBraceletConnection();
+  final braceletManager = BraceletManager(braceletConnection);
+  final sessionManager = TrackingSessionManager(
+    connection: braceletConnection,
+    bracelet: braceletManager,
+    store: createSessionStore(),
+    bites: biteRepository,
+    setWakelock: (on) => WakelockPlus.toggle(enable: on),
+    appVersion: () async => (await PackageInfo.fromPlatform()).version,
+  );
+  if (braceletConnection.isSupported) {
+    try {
+      await sessionManager.initialize();
+    } catch (_) {
+      // An unreadable sessions folder must not stop the app; the page shows none.
+    }
+  }
 
   final settingsRepository =
       PreferencesSettingsRepository(await SharedPreferences.getInstance());
@@ -65,6 +85,8 @@ void main() async {
         ChangeNotifierProvider<BiteManager>.value(value: biteManager),
         ChangeNotifierProvider<SettingsManager>.value(value: settingsManager),
         ChangeNotifierProvider<BraceletManager>.value(value: braceletManager),
+        ChangeNotifierProvider<TrackingSessionManager>.value(
+            value: sessionManager),
       ],
       child: const MainApp(),
     ),

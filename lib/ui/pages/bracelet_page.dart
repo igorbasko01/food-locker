@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_connection.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_manager.dart';
+import 'package:food_locker/ui/pages/tracking_sessions_page.dart';
 import 'package:provider/provider.dart';
 
 /// Scans for and connects to the bite-tracker bracelet, and shows what it
@@ -89,6 +90,8 @@ class _DisconnectedView extends StatelessWidget {
               ),
             ),
         ],
+        const Divider(),
+        const _SessionsTile(),
       ],
     );
   }
@@ -143,6 +146,10 @@ class _ConnectedView extends StatelessWidget {
           label: 'Model',
           value: manager.model ?? '—',
         ),
+        const Divider(),
+        _ImuStreamCheck(manager: manager),
+        const Divider(),
+        const _SessionsTile(),
         const SizedBox(height: 16),
         OutlinedButton.icon(
           onPressed: manager.disconnect,
@@ -185,6 +192,84 @@ class _ConnectedView extends StatelessWidget {
       ),
     );
     if (confirmed == true) await manager.shutdown();
+  }
+}
+
+/// Starts and stops the band's IMU stream and counts what arrives, so the
+/// link can be checked from the phone. Nothing is stored.
+class _ImuStreamCheck extends StatelessWidget {
+  const _ImuStreamCheck({required this.manager});
+
+  final BraceletManager manager;
+
+  @override
+  Widget build(BuildContext context) {
+    final check = manager.imuCheck;
+    final hz = check?.effectiveHz;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('IMU stream', style: Theme.of(context).textTheme.titleMedium),
+        if (check != null) ...[
+          _InfoTile(
+            icon: Icons.sensors,
+            label: 'Samples',
+            value: '${check.samples}',
+          ),
+          _InfoTile(
+            icon: Icons.speed,
+            label: 'Rate (last 10 s)',
+            value: hz == null ? '—' : '${hz.toStringAsFixed(1)} / s',
+          ),
+          _InfoTile(
+            icon: Icons.report_gmailerrorred,
+            label: 'Gaps',
+            value: check.gaps == 0
+                ? 'None'
+                : '${check.gaps} (${check.missingSamples} samples lost)',
+          ),
+        ],
+        if (manager.imuCheckFailed)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              "The bracelet didn't start streaming. It may need the firmware "
+              'with IMU streaming (firmware/ble).',
+            ),
+          ),
+        const SizedBox(height: 8),
+        check == null
+            ? OutlinedButton.icon(
+                onPressed: manager.startImuCheck,
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Check stream'),
+              )
+            : OutlinedButton.icon(
+                onPressed: manager.stopImuCheck,
+                icon: const Icon(Icons.stop),
+                label: const Text('Stop check'),
+              ),
+      ],
+    );
+  }
+}
+
+/// Opens the recorded tracking sessions.
+class _SessionsTile extends StatelessWidget {
+  const _SessionsTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.folder_open),
+      title: const Text('Sessions'),
+      subtitle: const Text('Record motion, labelled by your Bite taps'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const TrackingSessionsPage(),
+      )),
+    );
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_connection.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_manager.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_status.dart';
+import 'package:food_locker/features/bracelet/data/imu_packet.dart';
 
 import '../../helpers/fake_bracelet_connection.dart';
 
@@ -139,5 +140,86 @@ void main() {
     manager.addListener(() => notifications++);
     await connect();
     expect(notifications, greaterThan(0));
+  });
+
+  group('IMU stream check', () {
+    ImuPacket packet(int firstSeq, int n, int at) => ImuPacket(
+          firstSeq: firstSeq,
+          bandMs: at,
+          receivedMs: at,
+          samples: [
+            for (var i = 0; i < n; i++)
+              ImuSample(seq: firstSeq + i, ax: 0, ay: 0, az: 1, gx: 0, gy: 0, gz: 0),
+          ],
+        );
+
+    test('remembers the connected bracelet id until it disconnects', () async {
+      await connect();
+      expect(manager.deviceId, 'AA:BB');
+      connection.dropLink();
+      await pumpEventQueue();
+      expect(manager.deviceId, isNull);
+    });
+
+    test('starts the stream, counts packets, then stops it', () async {
+      await connect();
+      expect(await manager.startImuCheck(), isTrue);
+      expect(connection.imuControlWrites, [1]);
+      expect(connection.highThroughputRequests, [true]);
+      expect(manager.imuCollecting, isTrue);
+
+      connection
+        ..emitImuPacket(packet(0, 5, 1000))
+        ..emitImuPacket(packet(5, 5, 1096));
+      await pumpEventQueue();
+      expect(manager.imuCheck!.samples, 10);
+      expect(manager.imuCheck!.gaps, 0);
+
+      await manager.stopImuCheck();
+      await pumpEventQueue();
+      expect(connection.imuControlWrites, [1, 0]);
+      expect(connection.highThroughputRequests, [true, false]);
+      expect(manager.imuCheck, isNull);
+      expect(manager.imuCollecting, isFalse);
+    });
+
+    test('ignores packets when no check is running', () async {
+      await connect();
+      connection.emitImuPacket(packet(0, 5, 1000));
+      await pumpEventQueue();
+      expect(manager.imuCheck, isNull);
+    });
+
+    test('fails when the band reports it did not start', () async {
+      connection.imuStartAnswer = false;
+      await connect();
+      expect(await manager.startImuCheck(), isFalse);
+      expect(manager.imuCheck, isNull);
+      expect(manager.imuCheckFailed, isTrue);
+      expect(connection.highThroughputRequests, [true, false]);
+    });
+
+    test('fails when the band never answers', () async {
+      manager = BraceletManager(connection,
+          imuStartTimeout: const Duration(milliseconds: 50));
+      connection.imuStartAnswer = null;
+      await connect();
+      expect(await manager.startImuCheck(), isFalse);
+      expect(manager.imuCheckFailed, isTrue);
+    });
+
+    test('does nothing while disconnected', () async {
+      expect(await manager.startImuCheck(), isFalse);
+      expect(connection.imuControlWrites, isEmpty);
+    });
+
+    test('a dropped link ends the check', () async {
+      await connect();
+      await manager.startImuCheck();
+      connection.dropLink();
+      await pumpEventQueue();
+      expect(manager.imuCheck, isNull);
+      expect(manager.imuCollecting, isFalse);
+    });
   });
 }
