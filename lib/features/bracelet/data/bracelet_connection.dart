@@ -2,6 +2,7 @@ import 'package:food_locker/features/bracelet/data/bracelet_connection_io.dart'
     if (dart.library.js_interop) 'package:food_locker/features/bracelet/data/bracelet_connection_web.dart'
     as platform;
 import 'package:food_locker/features/bracelet/data/bracelet_status.dart';
+import 'package:food_locker/features/bracelet/data/imu_packet.dart';
 
 enum BraceletConnectionState { disconnected, connecting, connected }
 
@@ -79,6 +80,24 @@ abstract class BraceletConnection {
   Stream<bool> get charging;
 
   Stream<BraceletStatus> get status;
+
+  /// Whether the band is collecting IMU data, as its control characteristic
+  /// reports it after every start or stop. Collection is off after connecting.
+  Stream<bool> get imuCollecting;
+
+  /// IMU data packets while the band collects.
+  Stream<ImuPacket> get imuPackets;
+
+  /// Asks the band to start collecting. The answer comes on [imuCollecting]:
+  /// `true`, or `false` if its IMU failed to start, or nothing from firmware
+  /// without IMU streaming.
+  Future<void> startImu();
+
+  Future<void> stopImu();
+
+  /// Asks for a short connection interval while streaming, and the default
+  /// one after. Best effort: a refusal is ignored.
+  Future<void> setHighThroughput(bool high);
 }
 
 /// The bracelet connection for the platform this build targets.
@@ -120,4 +139,19 @@ class UnsupportedBraceletConnection implements BraceletConnection {
 
   @override
   Stream<BraceletStatus> get status => const Stream.empty();
+
+  @override
+  Stream<bool> get imuCollecting => const Stream.empty();
+
+  @override
+  Stream<ImuPacket> get imuPackets => const Stream.empty();
+
+  @override
+  Future<void> startImu() async {}
+
+  @override
+  Future<void> stopImu() async {}
+
+  @override
+  Future<void> setHighThroughput(bool high) async {}
 }

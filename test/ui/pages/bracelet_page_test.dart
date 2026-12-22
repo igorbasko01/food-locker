@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_connection.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_manager.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_status.dart';
+import 'package:food_locker/features/bracelet/data/imu_packet.dart';
 import 'package:food_locker/ui/pages/bracelet_page.dart';
 import 'package:provider/provider.dart';
 
@@ -21,7 +22,7 @@ void main() {
 
   Future<void> pumpPage(WidgetTester tester) async {
     // Tall enough to show the whole connected view.
-    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -156,6 +157,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(connection.shutdownCount, 1);
       expect(find.text('Disconnected'), findsOneWidget);
+    });
+
+    testWidgets('the stream check counts samples and gaps', (tester) async {
+      await pumpPage(tester);
+      await connect(tester);
+      await tester.tap(find.text('Check stream'));
+      await tester.pumpAndSettle();
+      expect(connection.imuControlWrites, [1]);
+
+      ImuPacket packet(int firstSeq, int n, int at) => ImuPacket(
+            firstSeq: firstSeq,
+            bandMs: at,
+            receivedMs: at,
+            samples: [
+              for (var i = 0; i < n; i++)
+                ImuSample(seq: firstSeq + i, ax: 0, ay: 0, az: 1, gx: 0, gy: 0, gz: 0),
+            ],
+          );
+      connection
+        ..emitImuPacket(packet(0, 5, 1000))
+        ..emitImuPacket(packet(5, 5, 1100))
+        ..emitImuPacket(packet(12, 5, 1200));
+      await tester.pumpAndSettle();
+      expect(find.text('15'), findsOneWidget);
+      expect(find.text('1 (2 samples lost)'), findsOneWidget);
+      expect(find.text('50.0 / s'), findsOneWidget);
+
+      await tester.tap(find.text('Stop check'));
+      await tester.pumpAndSettle();
+      expect(connection.imuControlWrites, [1, 0]);
+      expect(find.text('Check stream'), findsOneWidget);
+    });
+
+    testWidgets('says when the bracelet does not start streaming',
+        (tester) async {
+      connection.imuStartAnswer = false;
+      await pumpPage(tester);
+      await connect(tester);
+      await tester.tap(find.text('Check stream'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("didn't start streaming"), findsOneWidget);
+      expect(find.text('Check stream'), findsOneWidget);
     });
 
     testWidgets('an unexpected drop shows as disconnected', (tester) async {
