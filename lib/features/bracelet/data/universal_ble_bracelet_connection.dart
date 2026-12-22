@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:food_locker/features/bracelet/data/bracelet_connection.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_status.dart';
+import 'package:food_locker/features/bracelet/data/imu_packet.dart';
 import 'package:universal_ble/universal_ble.dart';
 
 /// [BraceletConnection] over `universal_ble`. The only file that imports the
@@ -20,12 +21,19 @@ class UniversalBleBraceletConnection implements BraceletConnection {
   static const _chargingChar = '78250002-f4b3-4554-946c-39410b5a5210';
   static const _powerChar = '78250003-f4b3-4554-946c-39410b5a5210';
   static const _statusChar = '78250004-f4b3-4554-946c-39410b5a5210';
+  static const _imuControlChar = '78250005-f4b3-4554-946c-39410b5a5210';
+  static const _imuDataChar = '78250006-f4b3-4554-946c-39410b5a5210';
+
+  /// The largest ATT MTU the band accepts: 19 samples per notification.
+  static const _mtu = 247;
 
   final _connectionState =
       StreamController<BraceletConnectionState>.broadcast();
   final _batteryLevel = StreamController<int>.broadcast();
   final _charging = StreamController<bool>.broadcast();
   final _status = StreamController<BraceletStatus>.broadcast();
+  final _imuCollecting = StreamController<bool>.broadcast();
+  final _imuPackets = StreamController<ImuPacket>.broadcast();
 
   String? _deviceId;
   final List<StreamSubscription<Object?>> _subscriptions = [];
@@ -46,6 +54,12 @@ class UniversalBleBraceletConnection implements BraceletConnection {
 
   @override
   Stream<BraceletStatus> get status => _status.stream;
+
+  @override
+  Stream<bool> get imuCollecting => _imuCollecting.stream;
+
+  @override
+  Stream<ImuPacket> get imuPackets => _imuPackets.stream;
 
   @override
   Stream<List<BraceletScanResult>> scan({required Duration timeout}) {
@@ -126,6 +140,7 @@ class UniversalBleBraceletConnection implements BraceletConnection {
         final status = parseBraceletStatus(v);
         if (status != null) _status.add(status);
       });
+      await _followImu(id);
 
       if (_deviceId == null) {
         throw const BraceletException(BraceletError.connectionFailed);
@@ -162,6 +177,64 @@ class UniversalBleBraceletConnection implements BraceletConnection {
         .add(UniversalBle.characteristicValueStream(id, char).listen(onValue));
     onValue(await UniversalBle.read(id, service, char));
     await UniversalBle.subscribeNotifications(id, service, char);
+  }
+
+  /// Subscribes to the IMU characteristics without starting collection.
+  /// Firmware from before IMU streaming has neither, so their absence leaves
+  /// the rest of the link working.
+  Future<void> _followImu(String id) async {
+    try {
+      await UniversalBle.requestMtu(id, _mtu);
+    } catch (_) {
+      // The band also asks for a larger MTU itself on connect.
+    }
+    try {
+      await _follow(id, _trackerService, _imuControlChar, (v) {
+        if (v.isNotEmpty) _imuCollecting.add(v[0] == 1);
+      });
+      _subscriptions.add(
+        UniversalBle.characteristicValueStream(id, _imuDataChar).listen((v) {
+          final packet = parseImuPacket(
+            v,
+            receivedMs: DateTime.now().millisecondsSinceEpoch,
+          );
+          if (packet != null) _imuPackets.add(packet);
+        }),
+      );
+      await UniversalBle.subscribeNotifications(
+          id, _trackerService, _imuDataChar);
+    } catch (_) {
+      // No IMU streaming on this firmware.
+    }
+  }
+
+  @override
+  Future<void> startImu() => _writeImuControl(1);
+
+  @override
+  Future<void> stopImu() => _writeImuControl(0);
+
+  Future<void> _writeImuControl(int value) async {
+    final id = _deviceId;
+    if (id == null) return;
+    await UniversalBle.write(
+        id, _trackerService, _imuControlChar, Uint8List.fromList([value]));
+  }
+
+  @override
+  Future<void> setHighThroughput(bool high) async {
+    final id = _deviceId;
+    if (id == null) return;
+    try {
+      await UniversalBle.requestConnectionPriority(
+        id,
+        high
+            ? BleConnectionPriority.highPerformance
+            : BleConnectionPriority.balanced,
+      );
+    } catch (_) {
+      // Only a hint; streaming still works at the default interval.
+    }
   }
 
   @override

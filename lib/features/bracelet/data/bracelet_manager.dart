@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_connection.dart';
 import 'package:food_locker/features/bracelet/data/bracelet_status.dart';
+import 'package:food_locker/features/bracelet/data/imu_packet.dart';
 
 /// UI-facing state for the bite-tracker bracelet: the scan, the link, and
 /// everything the band reports while connected. Nothing here is persisted.
@@ -10,17 +11,24 @@ class BraceletManager extends ChangeNotifier {
   BraceletManager(
     this._connection, {
     this.scanTimeout = const Duration(seconds: 10),
+    this.imuStartTimeout = const Duration(seconds: 3),
   }) {
     _subscriptions.addAll([
       _connection.connectionState.listen(_onConnectionState),
       _connection.batteryLevel.listen((v) => _update(() => _batteryPercent = v)),
       _connection.charging.listen((v) => _update(() => _isCharging = v)),
       _connection.status.listen((v) => _update(() => _status = v)),
+      _connection.imuCollecting
+          .listen((v) => _update(() => _imuCollecting = v)),
+      _connection.imuPackets.listen(_onImuPacket),
     ]);
   }
 
   final BraceletConnection _connection;
   final Duration scanTimeout;
+
+  /// How long [startImuCheck] waits for the band to confirm collection.
+  final Duration imuStartTimeout;
   final List<StreamSubscription<Object?>> _subscriptions = [];
   StreamSubscription<List<BraceletScanResult>>? _scan;
 
@@ -30,6 +38,11 @@ class BraceletManager extends ChangeNotifier {
       BraceletConnectionState.disconnected;
   BraceletConnectionState get connectionState => _connectionState;
   bool get isConnected => _connectionState == BraceletConnectionState.connected;
+
+  String? _deviceId;
+
+  /// The id of the bracelet connected or being connected to.
+  String? get deviceId => _deviceId;
 
   String? _deviceName;
 
@@ -70,6 +83,68 @@ class BraceletManager extends ChangeNotifier {
 
   bool _disconnectRequested = false;
 
+  bool _imuCollecting = false;
+
+  /// Whether the band reports that it is collecting IMU data.
+  bool get imuCollecting => _imuCollecting;
+
+  ImuStreamStats? _imuCheck;
+
+  /// Counts for the stream check while it runs, else null.
+  ImuStreamStats? get imuCheck => _imuCheck;
+
+  bool _imuCheckFailed = false;
+
+  /// True when the last [startImuCheck] got no `collecting` answer from the
+  /// band. Cleared by the next start.
+  bool get imuCheckFailed => _imuCheckFailed;
+
+  /// Starts a stream check: asks the band to collect and counts what arrives,
+  /// without storing anything. Returns whether the band confirmed.
+  Future<bool> startImuCheck() async {
+    if (!isConnected || _imuCheck != null) return false;
+    // Listen before writing, so a quick answer isn't missed.
+    final answer = _connection.imuCollecting.first
+        .timeout(imuStartTimeout)
+        .catchError((Object _) => false);
+    _update(() {
+      _imuCheckFailed = false;
+      _imuCheck = ImuStreamStats();
+    });
+    await _connection.setHighThroughput(true);
+    bool ok;
+    try {
+      await _connection.startImu();
+      ok = await answer;
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok) {
+      _update(() {
+        _imuCheck = null;
+        _imuCheckFailed = true;
+      });
+      await _connection.setHighThroughput(false);
+    }
+    return ok;
+  }
+
+  Future<void> stopImuCheck() async {
+    if (_imuCheck == null) return;
+    try {
+      await _connection.stopImu();
+    } finally {
+      _update(() => _imuCheck = null);
+      await _connection.setHighThroughput(false);
+    }
+  }
+
+  void _onImuPacket(ImuPacket packet) {
+    final check = _imuCheck;
+    if (check == null) return;
+    _update(() => check.add(packet));
+  }
+
   Future<void> startScan() async {
     if (!isSupported || _isScanning || isConnected) return;
     await _scan?.cancel();
@@ -103,6 +178,7 @@ class BraceletManager extends ChangeNotifier {
     }
     await stopScan();
     _update(() {
+      _deviceId = bracelet.id;
       _deviceName = bracelet.name;
       _error = null;
       _connectionState = BraceletConnectionState.connecting;
@@ -148,7 +224,10 @@ class BraceletManager extends ChangeNotifier {
   }
 
   void _clearDevice() {
+    _deviceId = null;
     _deviceName = null;
+    _imuCollecting = false;
+    _imuCheck = null;
     _deviceInfo = null;
     _batteryPercent = null;
     _isCharging = null;

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-FoodLocker is a Flutter (mobile, primarily Android) app with two shipped features: daily **weight** tracking + analytics, and in-meal **bite** counting + pacing. On Android it also connects to the bite-tracker **bracelet** over BLE (status and battery only, no bite data yet; see Bracelet below). State is exposed to the UI via Provider. The two features use different local stores: weight is on Hive CE, bite is on Drift/SQLite (see Architecture); the bracelet stores nothing. Despite the app's name, there is no food-logging feature; a former `food`/`days` feature no longer exists in `lib/`.
+FoodLocker is a Flutter (mobile, primarily Android) app with two shipped features: daily **weight** tracking + analytics, and in-meal **bite** counting + pacing. On Android it also connects to the bite-tracker **bracelet** over BLE (status, battery and a live IMU stream check, no bite data yet; see Bracelet below). State is exposed to the UI via Provider. The two features use different local stores: weight is on Hive CE, bite is on Drift/SQLite (see Architecture); the bracelet stores nothing. Despite the app's name, there is no food-logging feature; a former `food`/`days` feature no longer exists in `lib/`.
 
 ## Commands
 
@@ -59,6 +59,7 @@ The bite feature mirrors this shape (interface + manager) on Drift instead of Hi
 - **`UniversalBleBraceletConnection`** is the **only** file allowed to import `universal_ble`, so no app code on web references the plugin; `test/features/bracelet/bracelet_platform_isolation_test.dart` enforces this. Flutter's web plugin registrant still registers the plugin's own web implementation, which is expected and never called.
 - **`BraceletManager extends ChangeNotifier`** — UI state for the link and every reading, provided on all platforms so lookups never throw. Nothing is persisted, and reconnecting is manual.
 - **`parseBraceletStatus`** (`bracelet_status.dart`) decodes the 5-byte Status payload (LE uint32 uptime seconds, uint8 `ResetReason`).
+- **IMU stream** (`imu_packet.dart`): `connect()` also requests a 247-byte MTU and subscribes to the IMU control (`78250005`) and data (`78250006`) characteristics, without starting collection; firmware without them still connects. `startImu()` / `stopImu()` write the control byte, and the band answers on `imuCollecting`. `parseImuPacket` decodes a data notification (LE uint32 first seq, uint32 band millis, uint8 n, then n × six int16 counts at ±4 g / ±500 dps) and stamps `receivedMs`; `ImuStreamStats` counts samples, sequence gaps and the rate over the last 10 s. `BraceletManager.startImuCheck()` drives the Bracelet page's "Check stream" readout, which stores nothing.
 
 UI: the Bluetooth button in the Bite tab's app bar (blue while connected) opens `BraceletPage`. It is built only when `isSupported` is true, so the web build has no route to the bracelet; never show a disabled placeholder instead. Nothing Bluetooth-related belongs under `web/`. The app's `minSdk` is 31 (Android 12), so only the `BLUETOOTH_SCAN` / `BLUETOOTH_CONNECT` permissions are declared; the plugin requests them at runtime (`UniversalBle.requestPermissions`). Tests use `test/helpers/fake_bracelet_connection.dart`.
 
