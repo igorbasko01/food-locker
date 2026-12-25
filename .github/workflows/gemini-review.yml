@@ -36,7 +36,7 @@ jobs:
           exit 0
         fi
         ALREADY_REVIEWED=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/reviews" --paginate --slurp \
-          --jq "flatten | map(select(.commit_id == \"${HEAD_SHA}\" and ((.body // \"\") | contains(\"<!-- gemini-review-pr -->\")))) | length")
+          | jq --arg sha "${HEAD_SHA}" 'flatten | map(select(.commit_id == $sha and ((.body // "") | contains("<!-- gemini-review-pr -->")))) | length')
         if [ "${ALREADY_REVIEWED}" -gt 0 ]; then
           echo "::notice::PR #${PR_NUMBER} at ${HEAD_SHA} already has a Gemini review; skipping."
           echo "run=false" >> "$GITHUB_OUTPUT"
