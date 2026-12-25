@@ -95,11 +95,12 @@ jobs:
           and AGENTS.md. Report only: never push, approve, request changes, or
           merge. Call tools directly without leading commentary.
 
-          Step 1: Use `get_file_contents` to read `.claude/skills/review-pr/SKILL.md`
-          (and `AGENTS.md` if not already in context). Call `pull_request_read`
-          with methods `get`, `get_diff`, `get_reviews`, and `get_review_comments`
-          for this PR. Use `get_file_contents` on surrounding repository files
-          only if needed to verify a specific finding.
+          Step 1: Use `mcp_github_get_file_contents` to read
+          `.claude/skills/review-pr/SKILL.md` (and `AGENTS.md` if not already
+          in context). Call `mcp_github_pull_request_read` with methods `get`,
+          `get_diff`, `get_reviews`, and `get_review_comments` for this PR. Use
+          `mcp_github_get_file_contents` on surrounding repository files only
+          if needed to verify a specific finding.
 
           If a review containing `<!-- gemini-review-pr -->` already exists for
           the current PR head commit, stop without posting another review.
@@ -108,13 +109,14 @@ jobs:
           tools (do not only print it to stdout). Skip any finding already
           raised on the same lines:
           - If you have inline findings tied to changed lines, create a pending
-            review with `pull_request_review_write` (`method: "create"` without
-            `event`), add each inline comment with
-            `add_comment_to_pending_review`, then submit it with
-            `pull_request_review_write` (`method: "submit_pending"`,
+            review with `mcp_github_pull_request_review_write` (`method: "create"`
+            without `event`), add each inline comment with
+            `mcp_github_add_comment_to_pending_review`, then submit it with
+            `mcp_github_pull_request_review_write` (`method: "submit_pending"`,
             `event: "COMMENT"`).
           - If you have no inline findings, post the summary directly with
-            `pull_request_review_write` (`method: "create"`, `event: "COMMENT"`).
+            `mcp_github_pull_request_review_write` (`method: "create"`,
+            `event: "COMMENT"`).
 
           Open the review summary body with `<!-- gemini-review-pr -->` on its
           own line, include the verdict, a one-line pointer per inline finding
@@ -130,7 +132,7 @@ jobs:
         SUMMARY: ${{ steps.gemini_pr_review.outputs.summary }}
       run: |
         echo "$SUMMARY"
-        if echo "$SUMMARY" | jq -e '.error != null' >/dev/null 2>&1; then
+        if grep -q '"type": "INVALID_STREAM"\|"error": {' <<< "$SUMMARY"; then
           echo "::error::Gemini CLI returned an error."
           exit 1
         fi
