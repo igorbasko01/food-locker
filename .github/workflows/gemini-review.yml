@@ -80,7 +80,7 @@ jobs:
         old_ln = new_ln = None
         for raw in sys.stdin:
             line = raw.rstrip("\n")
-            if line.startswith(("diff --git ", "--- ", "+++ ", "index ", "new file ", "deleted file ", "rename ", "similarity ")):
+            if line.startswith("diff --git "):
                 old_ln = new_ln = None
                 print(line)
             elif m := hunk_re.match(line):
