@@ -72,6 +72,7 @@ jobs:
                 ],
                 "includeTools": [
                   "add_comment_to_pending_review",
+                  "get_file_contents",
                   "pull_request_read",
                   "pull_request_review_write"
                 ],
@@ -82,12 +83,7 @@ jobs:
               }
             },
             "tools": {
-              "core": [
-                "read_file",
-                "list_directory",
-                "glob",
-                "grep_search"
-              ]
+              "core": []
             }
           }
         prompt: |
@@ -96,13 +92,13 @@ jobs:
 
           Review this pull request by following .claude/skills/review-pr/SKILL.md
           and AGENTS.md. Report only: never push, approve, request changes, or
-          merge. Do not try to read `.git` or `.gemini` directories.
+          merge.
 
-          Step 1: Read `.claude/skills/review-pr/SKILL.md` (AGENTS.md is already
-          loaded in context). Call `pull_request_read` with methods `get`,
-          `get_diff`, `get_reviews`, and `get_review_comments` for this PR.
-          Only read surrounding repository files on disk if needed to verify a
-          specific finding.
+          Step 1: Use `get_file_contents` to read `.claude/skills/review-pr/SKILL.md`
+          (and `AGENTS.md` if not already in context). Call `pull_request_read`
+          with methods `get`, `get_diff`, `get_reviews`, and `get_review_comments`
+          for this PR. Use `get_file_contents` on surrounding repository files
+          only if needed to verify a specific finding.
 
           If a review containing `<!-- gemini-review-pr -->` already exists for
           the current PR head commit, stop without posting another review.
