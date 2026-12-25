@@ -1,0 +1,279 @@
+name: Gemini PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: gemini-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Fork PRs get no secrets, so the action could not authenticate.
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+    - name: Check Gemini API key and existing reviews
+      id: preflight
+      env:
+        HAS_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        if [ "${HAS_KEY}" != "true" ]; then
+          echo "::notice::GEMINI_API_KEY secret is not configured; skipping Gemini PR review."
+          echo "run=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        ALREADY_REVIEWED=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/reviews" --paginate --slurp \
+          | jq --arg sha "${HEAD_SHA}" 'flatten | map(select(.commit_id == $sha and ((.body // "") | contains("<!-- gemini-review-pr -->")))) | length')
+        if [ "${ALREADY_REVIEWED}" -gt 0 ]; then
+          echo "::notice::PR #${PR_NUMBER} at ${HEAD_SHA} already has a Gemini review; skipping."
+          echo "run=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        echo "run=true" >> "$GITHUB_OUTPUT"
+
+    - name: Checkout repository
+      if: steps.preflight.outputs.run == 'true'
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+
+    - name: Prepare PR context
+      if: steps.preflight.outputs.run == 'true'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: |
+        {
+          echo "# Pull Request #${PR_NUMBER}"
+          echo
+          gh pr view "${PR_NUMBER}" -R "${REPO}" --json title,body,baseRefName,headRefName \
+            --jq '"Title: \(.title)\nBase: \(.baseRefName) <- Head: \(.headRefName)\n\n## Description\n\(.body)"'
+          echo
+          echo "## Existing Reviews"
+          gh api "repos/${REPO}/pulls/${PR_NUMBER}/reviews" --paginate \
+            --jq '.[] | select((.body // "") != "") | "### @\(.user.login) (\(.state), commit \(.commit_id[0:7]))\n\(.body)\n"'
+          echo
+          echo "## Existing Inline Comments"
+          gh api "repos/${REPO}/pulls/${PR_NUMBER}/comments" --paginate \
+            --jq '.[] | "- \(.path):\(.line // .original_line) (@\(.user.login)): \(.body)"'
+          echo
+          echo "## Diff (annotated with R<line> for RIGHT/new lines and L<line> for LEFT/deleted lines)"
+          echo '```diff'
+          gh pr diff "${PR_NUMBER}" -R "${REPO}" | python3 -c '
+        import re, sys
+        hunk_re = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+        old_ln = new_ln = None
+        for raw in sys.stdin:
+            line = raw.rstrip("\n")
+            if line.startswith("diff --git "):
+                old_ln = new_ln = None
+                print(line)
+            elif m := hunk_re.match(line):
+                old_ln, new_ln = int(m.group(1)), int(m.group(2))
+                print(line)
+            elif old_ln is None or line.startswith("\\"):
+                print(line)
+            elif line.startswith("+"):
+                print(f"R{new_ln} | {line}")
+                new_ln += 1
+            elif line.startswith("-"):
+                print(f"L{old_ln} | {line}")
+                old_ln += 1
+            else:
+                print(f"R{new_ln} | {line}")
+                old_ln += 1
+                new_ln += 1
+        '
+          echo '```'
+        } > pr_review_context.md
+
+    # Pinned to main as of 2026-12-18 (includes CVE-2026-12537 and CVE-2026-85259 fixes).
+    - name: Run Gemini pull request review
+      id: gemini_pr_review
+      if: steps.preflight.outputs.run == 'true'
+      uses: google-github-actions/run-gemini-cli@9cf9fde495d46c76c738de06b5dcbc322260e65b
+      env:
+        GEMINI_CLI_TRUST_WORKSPACE: 'true'
+      with:
+        gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+        gemini_debug: ${{ fromJSON(vars.GEMINI_DEBUG || vars.ACTIONS_STEP_DEBUG || false) }}
+        gemini_model: ${{ vars.GEMINI_MODEL || 'gemini-4-neon' }}
+        github_pr_number: ${{ github.event.pull_request.number }}
+        settings: |-
+          {
+            "context": {
+              "fileName": ["AGENTS.md"]
+            },
+            "model": {
+              "maxSessionTurns": 30
+            },
+            "tools": {
+              "core": [
+                "read_file",
+                "list_directory",
+                "glob",
+                "grep_search",
+                "run_shell_command(git log)",
+                "run_shell_command(git diff)",
+                "run_shell_command(git show)"
+              ]
+            }
+          }
+        prompt: |
+          Review pull request #${{ github.event.pull_request.number }} in
+          ${{ github.repository }} by following .claude/skills/review-pr/SKILL.md
+          and AGENTS.md. Report only: never modify files or suggest approvals.
+
+          1. Read `.claude/skills/review-pr/SKILL.md` and `pr_review_context.md`
+             (which contains the PR title, description, existing reviews,
+             existing inline comments, and line-numbered diff). AGENTS.md is
+             already loaded in context.
+          2. Read surrounding repository files with `read_file` as needed to
+             verify findings. Skip any finding already raised in the existing
+             reviews or inline comments.
+          3. Output ONLY a single JSON object (no surrounding prose) matching
+             this schema — the workflow will post it directly as a GitHub PR
+             COMMENT review:
+
+             {
+               "body": "<!-- gemini-review-pr -->\n<verdict, one-line pointer per inline finding, any non-line-specific findings in full>\n\n---\n_Generated by Gemini CLI_",
+               "comments": [
+                 {
+                   "path": "relative/path/to/file",
+                   "line": 42,
+                   "side": "RIGHT",
+                   "body": "<concise finding with concrete failure case>"
+                 }
+               ]
+             }
+
+             Rules for `comments`:
+             - Only attach comments to lines present in the diff in
+               `pr_review_context.md`. Use the exact `R<n>` line number with
+               `"side": "RIGHT"` (or `L<n>` with `"side": "LEFT"` for deleted
+               lines).
+             - If there are no line-specific findings, set `"comments": []`.
+             - `body` MUST start with `<!-- gemini-review-pr -->\n` and end
+               with `\n\n---\n_Generated by Gemini CLI_`.
+
+    - name: Post review to PR
+      if: steps.preflight.outputs.run == 'true'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        SUMMARY: ${{ steps.gemini_pr_review.outputs.summary }}
+      run: |
+        python3 - <<'PY'
+        import json, os, re, subprocess, sys, tempfile
+
+        raw = os.environ.get("SUMMARY", "").strip()
+        if not raw:
+            print("::error::Gemini CLI returned an empty review.", file=sys.stderr)
+            sys.exit(1)
+
+        def extract_json(text):
+            try:
+                return json.loads(text)
+            except json.JSONDecodeError:
+                pass
+            m = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, re.DOTALL)
+            if m:
+                try:
+                    return json.loads(m.group(1))
+                except json.JSONDecodeError:
+                    pass
+            start, end = text.find("{"), text.rfind("}")
+            if start != -1 and end > start:
+                return json.loads(text[start : end + 1])
+            raise ValueError("No valid JSON object found in Gemini output")
+
+        try:
+            parsed = extract_json(raw)
+        except Exception as exc:
+            print(raw, file=sys.stderr)
+            print(f"::error::Failed to parse Gemini review JSON: {exc}", file=sys.stderr)
+            sys.exit(1)
+
+        body = parsed.get("body", "")
+        if not isinstance(body, str) or "<!-- gemini-review-pr -->" not in body:
+            print(raw, file=sys.stderr)
+            print("::error::Gemini review JSON missing expected review marker in body.", file=sys.stderr)
+            sys.exit(1)
+
+        raw_comments = parsed.get("comments", [])
+        if not isinstance(raw_comments, list):
+            raw_comments = []
+
+        comments = []
+        for c in raw_comments:
+            if not isinstance(c, dict):
+                continue
+            path = c.get("path")
+            line = c.get("line")
+            cbody = c.get("body")
+            side = c.get("side", "RIGHT")
+            if isinstance(path, str) and not isinstance(line, bool) and isinstance(line, int) and line > 0 and isinstance(cbody, str) and cbody.strip():
+                comments.append({
+                    "path": path,
+                    "line": line,
+                    "side": side if side in ("LEFT", "RIGHT") else "RIGHT",
+                    "body": cbody.strip(),
+                })
+
+        repo = os.environ["REPO"]
+        pr = os.environ["PR_NUMBER"]
+        sha = os.environ["HEAD_SHA"]
+
+        def post(payload):
+            with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as tf:
+                json.dump(payload, tf)
+                path = tf.name
+            try:
+                return subprocess.run(
+                    ["gh", "api", "-X", "POST", f"repos/{repo}/pulls/{pr}/reviews", "--input", path],
+                    capture_output=True,
+                    text=True,
+                )
+            finally:
+                os.unlink(path)
+
+        payload = {"commit_id": sha, "event": "COMMENT", "body": body}
+        if comments:
+            payload["comments"] = comments
+
+        res = post(payload)
+        if res.returncode != 0 and comments:
+            print(f"::warning::Posting with inline comments failed ({res.stderr.strip()}); falling back to summary-only review.")
+            extra = "\n\n### Inline Findings (could not attach to diff lines)\n" + "\n".join(
+                f"- `{c['path']}:{c['line']}` ({c['side']}): {c['body']}" for c in comments
+            )
+            marker = "\n---\n_Generated by Gemini CLI_"
+            if marker in body:
+                fallback_body = body.replace(marker, extra + "\n" + marker, 1)
+            else:
+                fallback_body = body + extra
+            res = post({"commit_id": sha, "event": "COMMENT", "body": fallback_body})
+
+        if res.returncode != 0:
+            print(res.stderr, file=sys.stderr)
+            print("::error::Failed to post review to GitHub.", file=sys.stderr)
+            sys.exit(1)
+        print(f"Posted review with {len(comments)} inline comment(s).")
+        PY
