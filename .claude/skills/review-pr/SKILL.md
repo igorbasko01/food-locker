@@ -17,7 +17,7 @@ This is a reporting role: never push a commit, never approve, never merge, and
 never resolve someone else's review thread. The author — human or agent —
 decides what to do with the findings.
 
-Read `CLAUDE.md` first. Its architecture notes and code-generation rules are the
+Read `AGENTS.md` first. Its architecture notes and code-generation rules are the
 standard this review measures against.
 
 ## 1. Get the change

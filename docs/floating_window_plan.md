@@ -207,6 +207,6 @@ Wire it to the app.
 
 **Phase 4 — Polish**
 - [ ] Edge cases (permission denied, overlay already showing, rapid taps); puck
-      theming/size and an accessibility label; a short note in `CLAUDE.md`/README on
+      theming/size and an accessibility label; a short note in `AGENTS.md`/README on
       the overlay permission; final `flutter analyze` / `flutter test` pass before
       pushing

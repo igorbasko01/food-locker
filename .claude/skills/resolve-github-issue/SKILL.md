@@ -8,7 +8,7 @@ Take one issue from open to an open PR, autonomously. Assume nobody is
 available to answer questions: never ask, decide instead, and write the
 decision down in the PR description.
 
-Read `CLAUDE.md` before touching code — its commands, code-generation rules and
+Read `AGENTS.md` before touching code — its commands, code-generation rules and
 architecture notes are binding here.
 
 ## 1. Pick the issue
